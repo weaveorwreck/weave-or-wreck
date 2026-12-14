@@ -960,7 +960,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
       var st = new T.Mesh(new T.BoxGeometry(0.08, 0.22, 0.1), darkM);
       st.position.set(x, b.wingY - 0.12, (b.len / 2) - 0.28); g.add(st);
     });
-    var glassM = new T.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.42 });
+    var glassM = new T.MeshLambertMaterial({ color: 0x0d2230, transparent: true, opacity: 0.92 });
     var ws = new T.Mesh(new T.PlaneGeometry(b.wid * 0.62, 0.62), glassM);
     ws.position.set(0, b.roofY + 0.03, -b.len * 0.12); ws.rotation.x = -0.72; g.add(ws);
     var rg = new T.Mesh(new T.PlaneGeometry(b.wid * 0.58, 0.52), glassM);
@@ -1130,7 +1130,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
       sc.add(im); sc.add(roofs); sc.add(spires);
     });
 
-    var streakGeo = new T.PlaneGeometry(0.055, 7.0);
+    var streakGeo = new T.PlaneGeometry(7.0, 0.045);
     var streakMat = new T.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.55,
       blending: T.AdditiveBlending, depthWrite: false });
     var streaks = new T.InstancedMesh(streakGeo, streakMat, 70);
@@ -1138,7 +1138,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     for (i = 0; i < 70; i++) {
       var ss = i % 2 ? 1 : -1;
       var sx = ss * (HALF + 0.5 + r() * 2.6), sy = 0.25 + r() * 1.7, sz = 30 - r() * (S.len + 320);
-      sm.makeRotationY(0); sm.setPosition(sx, sy, sz);
+      sm.makeRotationY(Math.PI / 2); sm.setPosition(sx, sy, sz);
       streaks.setMatrixAt(i, sm);
     }
     sc.add(streaks);
