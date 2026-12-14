@@ -2705,7 +2705,8 @@
     var list = netList();
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
-      out.push({ id: r.netId || r.id, n: r.name, v: r.veh, vn: r.vname, a: r.colA, b: r.colB, bike: r.bike, ms: r.maxS, me: !!r.me });
+      if (r.bot) continue;   /* the guest fills its own empty seats */
+      out.push({ id: r.netId || r.id, n: r.me ? "HOST" : r.name, v: r.veh, vn: r.vname, a: r.colA, b: r.colB, bike: r.bike, ms: r.maxS, me: !!r.me });
     }
     return out;
   }
