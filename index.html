@@ -642,6 +642,11 @@
   #tnitro2{right:128px;width:74px;height:74px;font-size:11px;}
   #tctrl.on #tnitro2{display:none;}
   .tb:active{background:rgba(40,220,255,.35);}
+  @media (min-width:820px) and (min-height:621px){
+    #garagePanel .gcard{width:min(1000px,92vw);max-height:92vh;}
+    #gpreview{height:330px;}
+    #glist{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  }
 </style>
 </head>
 <body>
@@ -1392,8 +1397,6 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
       SH.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       SH.scene = new T.Scene();
       SH.cam = new T.PerspectiveCamera(32, w / h, 0.1, 80);
-      SH.cam.position.set(4.1, 2.15, 6.0);
-      SH.cam.lookAt(0, 0.62, 0);
       var disc = new T.Mesh(new T.CylinderGeometry(2.45, 2.6, 0.2, 44), new T.MeshLambertMaterial({ color: 0x0c1320 }));
       disc.position.y = -0.1; SH.scene.add(disc);
       var rimA = new T.Mesh(new T.TorusGeometry(2.46, 0.045, 6, 56), new T.MeshBasicMaterial({ color: 0x2bd8ff }));
@@ -1407,7 +1410,11 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
       SH.turntable = new T.Group(); SH.scene.add(SH.turntable);
     }
     SH.renderer.setSize(w, h, false);
-    SH.cam.aspect = w / h; SH.cam.updateProjectionMatrix();
+    SH.cam.aspect = w / h;
+    var asp = w / h, dd = asp > 2.4 ? 1.6 : asp > 1.6 ? 1.32 : 1.0;
+    SH.cam.position.set(2.9 * dd, 2.05 * dd, -4.2 * dd);
+    SH.cam.lookAt(0, 0.52, 0.15);
+    SH.cam.updateProjectionMatrix();
     var key = (opts.body || "hatch") + ":" + (opts.color || 0);
     if (key !== SH.key) {
       SH.key = key;
