@@ -4022,7 +4022,6 @@
     var lst = netList();
     for (var i = 0; i < lst.length; i++) {
       var r = lst[i];
-      if (r.me) continue;
       if (r.netId && r.tx !== undefined) {
         out.push({ id: r.netId, x: r.tx, y: r.ty, a: r.ta, lap: r.lap, prog: r.prog, fin: r.fin });
       } else {
