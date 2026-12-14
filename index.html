@@ -8309,6 +8309,9 @@ window.GLTFLoader = GLTFLoader;
   }
 
   function startRun(modeId) {
+    /* the 3D menu backdrop leaves its canvas on top of the 2D canvas, so the dodger
+       used to run invisibly behind the city: stop it and hide it before we draw */
+    try { if (window.RACE3D && RACE3D.stop) RACE3D.stop(); } catch (e) {}
     G.gm = modeId || G.gm || "endless";
     var mc = modeById(G.gm);
     G.timeLeft = mc.time || 0;
@@ -9532,6 +9535,7 @@ window.GLTFLoader = GLTFLoader;
   }
 
   function openRaceUi() {
+    try { if (window.RACE3D && RACE3D.stop) RACE3D.stop(); } catch (e) {}
     G.mode = "race";
     if (elHome) elHome.classList.remove("show");
     if (elLobby) elLobby.classList.remove("show");
