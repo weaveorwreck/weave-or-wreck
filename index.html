@@ -2610,10 +2610,11 @@
     if (!me.fin) {
       var maxS = baseSpeed() * me.maxS;
       var onTrack = trackDist(me.x, me.y) < t.w * 0.5;
-      /* gas and brake pedals; letting go keeps the car rolling */
-      var thr = RACE.brake ? 0.18 : (RACE.gas ? 1 : 0.62);
+      /* gas and brake, on the pads or on the keyboard; letting go keeps the car rolling */
+      var gasOn = RACE.gas || !!RACE.keys.up, brakeOn = RACE.brake || !!RACE.keys.down;
+      var thr = brakeOn ? 0.18 : (gasOn ? 1 : 0.62);
       var target = maxS * thr * (onTrack ? 1 : 0.45);
-      var rate = RACE.brake ? 4.4 : (RACE.gas ? 2.3 : 1.5);
+      var rate = brakeOn ? 4.4 : (gasOn ? 2.3 : 1.5);
       me.speed += (target - me.speed) * Math.min(1, dt * rate * (onTrack ? 1 : 1.6));
       me.heading += steerIn * dt * 2.5 * clamp(me.speed / maxS, 0.25, 1);
       me.x += Math.cos(me.heading) * me.speed * dt;
@@ -3928,6 +3929,17 @@
   holdPad(elGas, "gas");
   holdPad(elBrake, "brake");
 
+  /* the arrow keys drive the same pads, so the buttons press down as he uses the keyboard */
+  function padKeys() {
+    if (elGas) elGas.classList.toggle("act", !!RACE.keys.up);
+    if (elBrake) elBrake.classList.toggle("act", !!RACE.keys.down);
+    if (elKnob && elStick) {
+      var kx = (RACE.keys.right ? 1 : 0) - (RACE.keys.left ? 1 : 0);
+      var maxK = elStick.getBoundingClientRect().width * 0.33;
+      elKnob.style.transform = "translate(" + (kx * maxK) + "px,0px)";
+    }
+  }
+
   function onDown(x, y) {
     Snd.unlock();
     if (G.mode === "race") {
@@ -3966,12 +3978,18 @@
     var k = e.key;
     if (k === "ArrowLeft" || k === "a" || k === "A" || k === "q" || k === "Q") {
       e.preventDefault();
-      if (G.mode === "race") RACE.keys.left = true;
+      if (G.mode === "race") { RACE.keys.left = true; padKeys(); }
       else if (G.mode === "play") { if (!G.armed) { G.armed = true; hideHint(); } steerLane(-1); }
     } else if (k === "ArrowRight" || k === "d" || k === "D") {
       e.preventDefault();
-      if (G.mode === "race") RACE.keys.right = true;
+      if (G.mode === "race") { RACE.keys.right = true; padKeys(); }
       else if (G.mode === "play") { if (!G.armed) { G.armed = true; hideHint(); } steerLane(1); }
+    } else if (k === "ArrowUp" || k === "w" || k === "W") {
+      e.preventDefault();
+      if (G.mode === "race") { RACE.keys.up = true; padKeys(); }
+    } else if (k === "ArrowDown" || k === "s" || k === "S") {
+      e.preventDefault();
+      if (G.mode === "race") { RACE.keys.down = true; padKeys(); }
     } else if (k === " " || k === "Enter") {
       e.preventDefault();
       if (G.mode === "dead") retry();
@@ -3983,6 +4001,13 @@
     var k = e.key;
     if (k === "ArrowLeft" || k === "a" || k === "A" || k === "q" || k === "Q") RACE.keys.left = false;
     if (k === "ArrowRight" || k === "d" || k === "D") RACE.keys.right = false;
+    if (k === "ArrowUp" || k === "w" || k === "W") RACE.keys.up = false;
+    if (k === "ArrowDown" || k === "s" || k === "S") RACE.keys.down = false;
+    padKeys();
+  });
+  window.addEventListener("blur", function () {
+    RACE.keys.left = RACE.keys.right = RACE.keys.up = RACE.keys.down = false;
+    padKeys();
   });
   window.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
 
@@ -4004,8 +4029,8 @@
   if (elHomeGarage) elHomeGarage.addEventListener("click", function (e) { e.stopPropagation(); buildGarage(); if (elHome) elHome.classList.remove("show"); elGaragePanel.classList.add("show"); });
   if (elHomeHow) elHomeHow.addEventListener("click", function (e) {
     e.stopPropagation();
-    if (elHnext) elHnext.textContent = "TAP LEFT OR RIGHT OF THE CAR TO CHANGE LANE";
-    if (elHcar) elHcar.textContent = "GRAZE CARS FOR A COMBO \u00b7 COINS BUY CARS AND BOOSTERS";
+    if (elHnext) elHnext.textContent = "TAP LEFT OR RIGHT OF THE CAR \u00b7 ON A LAPTOP USE ARROWS OR A/D";
+    if (elHcar) elHcar.textContent = "UP = SPEED \u00b7 DOWN = BRAKE \u00b7 GRAZE CARS FOR A COMBO";
   });
   if (elHome) elHome.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   if (elGarageBtn) elGarageBtn.addEventListener("click", function (e) { e.stopPropagation(); buildGarage(); if (elHome) elHome.classList.remove("show"); elGaragePanel.classList.add("show"); });
@@ -4248,7 +4273,7 @@
       die: die, watchCoinAd: watchCoinAd, reviveAd: reviveAd, reviveWithCoins: reviveWithCoins,
       buildGarage: buildGarage, applyVehicle: applyVehicle, refreshAdUi: refreshAdUi
     };
-    window.TW.RACE = RACE; window.TW.NET = NET; window.TW.NETQ = { quickJoin: quickJoin, createRoom: createRoom };
+    window.TW.RACE = RACE; window.TW.updateRace = updateRace; window.TW.NET = NET; window.TW.NETQ = { quickJoin: quickJoin, createRoom: createRoom };
   }
 
   PERF.low = detectLowEnd();
