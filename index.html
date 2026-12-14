@@ -222,6 +222,8 @@
   .rpill{font-size:11px;font-weight:900;letter-spacing:.14em;color:#eaf2ff;background:rgba(8,13,24,.78);
     border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 12px;font-variant-numeric:tabular-nums;}
   #rpos{color:var(--lime);}
+  #rcoins{color:#ffd24a;}
+  @media (max-width:520px){ #racehud{gap:5px;padding-left:8px;padding-right:8px;} .rpill{font-size:9.5px;padding:5px 8px;letter-spacing:.10em;} }
   #rcount{position:absolute;inset:0;display:none;place-items:center;font-size:clamp(60px,18vh,150px);font-weight:900;
     color:#eaf2ff;text-shadow:0 0 40px rgba(var(--cyan-rgb),.6);z-index:5;pointer-events:none;}
   #rcount.on{display:grid;}
@@ -543,6 +545,7 @@
   .upsegs i.on{background:var(--cyan);}
   .upsegs i.cur{background:var(--lime);}
   .uprow2 .up{font-size:11px;font-weight:900;color:#ffd24a;white-space:nowrap;}
+  .uprow2 .up.lk{color:#ff8a8a;}
   .uprow2 .up.max{color:#7cf3a0;}
   .upturn{flex:1 1 46%;display:flex;flex-direction:column;gap:6px;min-width:0;justify-content:flex-start;}
   .upturn canvas{width:100%;height:auto;max-height:100%;}
@@ -712,10 +715,11 @@
   <div id="rstick" aria-label="Steering stick"><div id="rknob"></div></div>
 </div>
 <div id="racehud">
-  <div class="rpill" id="rlap">LAP 1/3</div>
+  <div class="rpill" id="rlap">2000 M</div>
   <div class="rpill" id="rpos">1/8</div>
+  <div class="rpill" id="rcoins">0 C</div>
   <div class="rpill" id="rspeed">0 KM/H</div>
-  <div class="rpill" id="rtime">0:00</div>
+  <div class="rpill" id="rtime" style="display:none">0:00</div>
 </div>
 <div id="rcount">3</div>
 
@@ -1054,7 +1058,7 @@
   ];
   var MODES = [
     { id: "endless",  name: "ENDLESS",     sub: "WEAVE TRAFFIC \u00b7 CHASE THE MULTIPLIER", lvl: 1, time: 0 },
-    { id: "race",     name: "RACING",      sub: "8-PLAYER RACE \u00b7 3 LAPS",               lvl: 4, time: 0, race: true },
+    { id: "race",     name: "RACING",      sub: "HIGHWAY RUN \u00b7 DODGE THE TRAFFIC",      lvl: 4, time: 0, race: true },
     { id: "attack",   name: "TIME ATTACK", sub: "NEAR MISSES ONLY \u00b7 60s",              lvl: 6, time: 60, nearOnly: true },
     { id: "survival", name: "SURVIVAL",    sub: "ONE HIT \u00b7 FASTER ROAD",               lvl: 8, time: 0, oneHit: true, fast: 1.25 }
   ];
@@ -2183,6 +2187,9 @@
     { id: "body", n: "BODY", d: "+ ARMOUR", max: 5, base: 800 }
   ];
   var upSel = 0;
+  /* each rank of a module opens at a level, so the car grows with the player */
+  var UPG_LVL = [2, 4, 6, 8, 10];
+  function upLvReq(rank) { return UPG_LVL[Math.min(UPG_LVL.length - 1, Math.max(0, rank - 1))]; }
   function upgRank(id) { return (SAVE.upg && SAVE.upg[id]) || 0; }
   function upgPrice(u) {
     var r = upgRank(u.id);
@@ -2209,8 +2216,9 @@
         for (var k = 0; k < u.max; k++) segs += '<i class="' + (k < rank ? "on" : (k === rank && idx === upSel ? "cur" : "")) + '"></i>';
         var b = document.createElement("button");
         b.className = "uprow2" + (idx === upSel ? " sel" : "");
+        var need = upLvReq(rank + 1), lvOk = levelInfo().lvl >= need;
         b.innerHTML = '<div><div class="un">' + u.n + '</div><div class="ur">RANK ' + rank + '/' + u.max + ' \u00b7 ' + u.d + '</div><div class="upsegs">' + segs + '</div></div>' +
-          '<div class="up' + (rank >= u.max ? " max" : "") + '">' + (rank >= u.max ? "MAX" : price + " C") + '</div>';
+          '<div class="up' + (rank >= u.max ? " max" : (lvOk ? "" : " lk")) + '">' + (rank >= u.max ? "MAX" : (lvOk ? price + " C" : "LVL " + need)) + '</div>';
         b.onclick = function (e) { e.stopPropagation(); upSel = idx; buildUpPanel(); Snd.pickup(); };
         list.appendChild(b);
       })(UPG[i], i);
@@ -2234,8 +2242,9 @@
     var ins = document.getElementById("uinstall");
     if (ins) {
       var maxed = upgRank(u0.id) >= u0.max, price2 = upgPrice(u0);
-      ins.textContent = maxed ? "MAXED OUT" : ("INSTALL " + u0.n + " \u00b7 " + price2 + " COINS");
-      ins.disabled = maxed || SAVE.coins < price2;
+      var need2 = upLvReq(upgRank(u0.id) + 1), lvOk2 = levelInfo().lvl >= need2;
+      ins.textContent = maxed ? "MAXED OUT" : (lvOk2 ? ("INSTALL " + u0.n + " \u00b7 " + price2 + " COINS") : ("REACH LEVEL " + need2));
+      ins.disabled = maxed || !lvOk2 || SAVE.coins < price2;
       ins.onclick = function (e) { e.stopPropagation(); installUpgrade(); };
     }
     drawUpPreview();
@@ -2243,6 +2252,7 @@
   function installUpgrade() {
     var u = UPG[upSel], price = upgPrice(u);
     if (upgRank(u.id) >= u.max || SAVE.coins < price) return;
+    if (levelInfo().lvl < upLvReq(upgRank(u.id) + 1)) return;
     SAVE.coins -= price;
     SAVE.upg = SAVE.upg || {};
     SAVE.upg[u.id] = upgRank(u.id) + 1;
@@ -2593,69 +2603,33 @@
     else Snd.over();
   }
 
-  /* ------------------------------------------------------------- race mode */
+  /* ------------------------------------------------------------- race mode
+     A highway run, on the model of the arcade racers on Poki: one straight
+     multi-lane road, traffic coming at you, coins on the tarmac. The run ends
+     on a crash and the card reports the distance and the coins collected. */
   var RACE = {
-    on: false, phase: "off", cd: 3.6, t: 0, laps: 3,
-    racers: [], me: 0, track: null, results: null,
+    on: false, phase: "off", cd: 3.0, t: 0,
+    racers: [], me: 0, results: null,
     room: "", isHost: false, maxPlayers: 8, lobbyT: 0, net: null, trackId: 0,
-    steer: 0, keys: {}, gas: false, brake: false, ctrlOn: false, stick: 0
+    steer: 0, keys: {}, gas: false, brake: false, ctrlOn: false, stick: 0,
+    road: null, traffic: [], coinsArr: [], spawnT: 0.8, coinT: 1.4,
+    dist: 0, coinsGot: 0, target: 2000, invuln: 0
   };
 
   function raceCarSpeed(veh) {
     var p = clamp((veh.price || 0) / 9000, 0, 1);
     return 0.92 + 0.30 * p;
   }
-  var TRACKS = [
-    { n: "OVAL", rx: 0.335, ry: 0.315, w: 0.27, c: "#e8eefc" },
-    { n: "WIDE OVAL", rx: 0.365, ry: 0.255, w: 0.33, c: "#ffd24a" },
-    { n: "TWIN LOOP", rx: 0.300, ry: 0.340, w: 0.22, c: "#8cff78" },
-    { n: "HAIRPIN", rx: 0.245, ry: 0.360, w: 0.26, c: "#ff6aa8" },
-    { n: "SPEEDWAY", rx: 0.395, ry: 0.235, w: 0.30, c: "#7fe8ff" },
-    { n: "CIRCUIT", rx: 0.320, ry: 0.300, w: 0.18, c: "#b48cff" },
-    { n: "ARENA", rx: 0.260, ry: 0.260, w: 0.34, c: "#ff7a45" },
-    { n: "NIGHT RUN", rx: 0.345, ry: 0.285, w: 0.24, c: "#eaf2ff" }
-  ];
-  function trackDef() { return TRACKS[RACE.trackId || 0] || TRACKS[0]; }
-  function trackGeom() {
-    var W = G.W, H = G.H, m = Math.min(W, H), td = trackDef();
-    var rx = W * td.rx, ry = H * td.ry;
-    return {
-      cx: W / 2, cy: H / 2, rx: rx, ry: ry, kerb: td.c, name: td.n,
-      w: Math.max(40, m * td.w),
-      perim: Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)))
-    };
+
+  /* measured in screen pixels: x runs across the tarmac with 0 on the centre
+     line, forward is -y, so the camera only slides the world under the car */
+  function roadGeom() {
+    var W = G.W, H = G.H;
+    var rw = Math.min(W * (W > H ? 0.56 : 0.70), H * 1.05, 560);
+    var lanes = rw > 330 ? 4 : 3;
+    return { w: rw, lanes: lanes, laneW: rw / lanes };
   }
-  function buildTrackChips() {
-    var box = document.getElementById("ltracks");
-    if (!box) return;
-    box.innerHTML = "";
-    for (var i = 0; i < TRACKS.length; i++) {
-      var b = document.createElement("button");
-      b.className = "tchip" + (i === (RACE.trackId || 0) ? " on" : "");
-      b.textContent = TRACKS[i].n;
-      (function (k) {
-        b.addEventListener("click", function (e) { e.stopPropagation(); RACE.trackId = k; buildTrackChips(); });
-      })(i);
-      box.appendChild(b);
-    }
-  }
-  function trackPos(a, off) {
-    var t = RACE.track;
-    var nx = Math.cos(a) / t.rx, ny = Math.sin(a) / t.ry;
-    var nl = Math.sqrt(nx * nx + ny * ny) || 1;
-    nx /= nl; ny /= nl;
-    return { x: t.cx + t.rx * Math.cos(a) + nx * off, y: t.cy + t.ry * Math.sin(a) + ny * off };
-  }
-  function trackAngleOf(x, y) {
-    var t = RACE.track;
-    var a = Math.atan2((y - t.cy) / t.ry, (x - t.cx) / t.rx);
-    return a < 0 ? a + Math.PI * 2 : a;
-  }
-  function trackDist(x, y) {
-    var t = RACE.track, a = trackAngleOf(x, y);
-    var px = t.cx + t.rx * Math.cos(a), py = t.cy + t.ry * Math.sin(a);
-    return Math.hypot(x - px, y - py);
-  }
+  function laneX(i) { var r = RACE.road || roadGeom(); return -r.w / 2 + r.laneW * (i + 0.5); }
 
   var BOT_NAMES = ["BLAZE", "NOVA", "RUST", "VIPER", "KITE", "ONYX", "ZED", "PIXEL", "MOTH", "TORQUE"];
   var BOT_COLS = [["#ff6aa8", "#7c1140"], ["#ffcf5e", "#7d5200"], ["#8cff78", "#2f6b12"], ["#b48cff", "#3a1c6b"], ["#ff7a45", "#8d2a1c"], ["#7fe8ff", "#0a6d8a"], ["#eaf2ff", "#5a6a8a"]];
@@ -2664,8 +2638,8 @@
     var v = vehicle(), col = vehCol(v);
     return {
       id: "me", name: "YOU", me: true, bot: false,
-      x: 0, y: 0, a: 0, off: 0, speed: 0, lap: 0, prog: 0, place: 1,
-      fin: 0, colA: col.a, colB: col.b, veh: v.id, bike: v.type === "bike",
+      x: 0, y: 0, a: -Math.PI / 2, speed: 0, dist: 0, place: 1, fin: 0, lane: 1,
+      colA: col.a, colB: col.b, veh: v.id, bike: v.type === "bike",
       maxS: raceCarSpeed(v), vname: v.name
     };
   }
@@ -2675,37 +2649,19 @@
     var c = BOT_COLS[i % BOT_COLS.length];
     return {
       id: "b" + i, name: BOT_NAMES[i % BOT_NAMES.length], bot: true,
-      x: 0, y: 0, a: 0, off: 0, speed: 0, lap: 0, prog: 0, place: 1,
-      fin: 0, colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike",
-      maxS: raceCarSpeed(v) * (0.94 + rnd() * 0.10), vname: v.name,
-      lane: (rnd() * 2 - 1) * 0.55
+      x: 0, y: 0, a: -Math.PI / 2, speed: 0, dist: 0, place: 1, fin: 0, lane: i % 3,
+      colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike",
+      maxS: raceCarSpeed(v) * (0.94 + rnd() * 0.10), vname: v.name
     };
   }
-
-  function buildGrid(list) {
-    RACE.track = trackGeom();
-    RACE.racers = list;
-    var t = RACE.track;
-    for (var i = 0; i < RACE.racers.length; i++) {
-      var r = RACE.racers[i];
-      var a = -0.16 - i * 0.085;
-      var off = (i % 2 === 0 ? 1 : -1) * t.w * 0.24;
-      var p = trackPos(a, off);
-      r.x = p.x; r.y = p.y; r.a = a; r.off = off; r.speed = 0;
-      r.lap = 0; r.prog = 0; r.fin = 0; r.prevA = a < 0 ? a + Math.PI * 2 : a;
-      r.sec = [false, false, false, false];
-      r.heading = Math.atan2(Math.cos(a) * t.ry, -Math.sin(a) * t.rx);
-    }
-  }
-
   function raceRacerGuest(g, i) {
     var pool = VEHICLES.slice().sort(function (a, b) { return a.price - b.price; });
     var v = pool[Math.min(pool.length - 1, 2 + (i % (pool.length - 1)))];
     var c = BOT_COLS[(i + 3) % BOT_COLS.length];
     return {
       id: g.id, netId: g.id, name: g.name || ("RACER " + (i + 1)), bot: false, remote: true,
-      x: 0, y: 0, a: 0, off: 0, speed: 0, lap: 0, prog: 0, place: 1,
-      fin: 0, colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike",
+      x: 0, y: 0, a: -Math.PI / 2, speed: 0, dist: 0, place: 1, fin: 0, lane: i % 3,
+      colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike",
       maxS: raceCarSpeed(v), vname: v.name
     };
   }
@@ -2717,22 +2673,30 @@
     }
     return out;
   }
-  function startRaceFromRoster(roster, myId) {
-    var list = [], meIdx = 0;
-    for (var i = 0; i < roster.length; i++) {
-      var e = roster[i];
-      var r = {
-        id: e.id, netId: e.id, name: String(e.n || "RACER"), bot: false, remote: true,
-        x: 0, y: 0, a: 0, off: 0, speed: 0, lap: 0, prog: 0, place: 1,
-        fin: 0, colA: e.a, colB: e.b, bike: !!e.bike, maxS: e.ms || 1, vname: e.vn || "RACER"
-      };
-      if (e.id === myId) { r.me = true; r.remote = false; r.name = "YOU"; meIdx = i; }
-      list.push(r);
+
+  /* no track chips any more: the highway is the same road every time */
+  function buildTrackChips() {
+    var box = document.getElementById("ltracks");
+    if (box) { box.innerHTML = ""; box.style.display = "none"; }
+  }
+
+  function startGrid(list) {
+    RACE.road = roadGeom();
+    RACE.racers = list;
+    RACE.traffic = []; RACE.coinsArr = [];
+    RACE.spawnT = 0.9; RACE.coinT = 1.5;
+    RACE.dist = 0; RACE.coinsGot = 0; RACE.t = 0; RACE.invuln = 0;
+    for (var i = 0; i < RACE.racers.length; i++) {
+      var r = RACE.racers[i];
+      r.lane = i === 0 ? Math.floor(RACE.road.lanes / 2) : (i % RACE.road.lanes);
+      r.x = laneX(r.lane);
+      r.y = i === 0 ? 0 : 80 + i * 96;
+      r.speed = i === 0 ? 0 : baseSpeed() * 0.55;
+      r.dist = 0; r.place = i + 1; r.fin = 0;
     }
-    buildGrid(list);
-    RACE.me = meIdx;
-    RACE.on = true; RACE.phase = "count"; RACE.cd = 3.0; RACE.t = 0; RACE.results = null;
-    RACE.steer = 0;
+  }
+
+  function openRaceUi() {
     G.mode = "race";
     if (elHome) elHome.classList.remove("show");
     if (elLobby) elLobby.classList.remove("show");
@@ -2754,24 +2718,49 @@
     for (var g = 0; g < guests.length; g++) list.push(raceRacerGuest(guests[g], g));
     var n = Math.max(0, Math.min(7 - guests.length, (seats === undefined ? 7 : seats)));
     for (var i = 0; i < n; i++) list.push(raceRacerBot(i));
-    buildGrid(list);
-    if (NET.role === "host" && guests.length) netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster(), tk: RACE.trackId || 0 });
+    startGrid(list);
+    if (NET.role === "host" && guests.length) netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster(), tk: 0 });
     RACE.me = 0;
-    RACE.on = true; RACE.phase = "count"; RACE.cd = 3.0; RACE.t = 0; RACE.results = null;
+    RACE.on = true; RACE.phase = "count"; RACE.cd = 3.0; RACE.results = null;
     RACE.steer = 0;
-    G.mode = "race";
-    if (elHome) elHome.classList.remove("show");
-    if (elLobby) elLobby.classList.remove("show");
-    if (elOver) elOver.classList.remove("show");
-    if (elRaceRes) elRaceRes.classList.remove("show");
-    var tb = document.getElementById("topbar");
-    if (tb) tb.style.visibility = "hidden";
-    var rh = document.getElementById("racehud");
-    if (rh) rh.classList.add("on");
-    raceControls(true);
-    checkOrient();
-    Snd.startEngine();
-    CG.gameplayStart();
+    openRaceUi();
+  }
+
+  function startRaceFromRoster(roster, myId) {
+    var list = [], meIdx = 0;
+    for (var i = 0; i < roster.length; i++) {
+      var e = roster[i];
+      var r = {
+        id: e.id, netId: e.id, name: String(e.n || "RACER"), bot: false, remote: true,
+        x: 0, y: 0, a: -Math.PI / 2, speed: 0, dist: 0, place: 1, fin: 0, lane: i % 3,
+        colA: e.a, colB: e.b, bike: !!e.bike, maxS: e.ms || 1, vname: e.vn || "RACER"
+      };
+      if (e.id === myId) { r.me = true; r.remote = false; r.name = "YOU"; meIdx = i; }
+      list.push(r);
+    }
+    startGrid(list);
+    RACE.me = meIdx;
+    RACE.on = true; RACE.phase = "count"; RACE.cd = 3.0; RACE.results = null;
+    RACE.steer = 0;
+    openRaceUi();
+  }
+
+  function spawnTraffic() {
+    var r = RACE.road, me = RACE.racers[RACE.me];
+    var lane = Math.floor(rnd() * r.lanes);
+    var w = Math.min(G.W, G.H) * 0.058, h = w * 1.95;
+    var cols = BOT_COLS[Math.floor(rnd() * BOT_COLS.length)];
+    /* most traffic runs the same way and gets overtaken; some comes at you */
+    var onc = rnd() < 0.34;
+    RACE.traffic.push({
+      x: laneX(lane), y: me.y - G.H * 1.5, w: w, h: h, onc: onc,
+      v: baseSpeed() * (onc ? (0.10 + rnd() * 0.14) : (0.34 + rnd() * 0.24)), col: cols
+    });
+  }
+  function spawnCoins() {
+    var r = RACE.road, me = RACE.racers[RACE.me];
+    var lane = Math.floor(rnd() * r.lanes);
+    RACE.coinsArr.push({ x: laneX(lane), y: me.y - G.H * 1.4, r: r.laneW * 0.17, t: rnd() * 6 });
   }
 
   function updateRace(dt) {
@@ -2795,92 +2784,95 @@
     if (RACE.phase !== "go") return;
     RACE.t += dt;
 
-    var t = RACE.track;
+    var r = RACE.road;
     var me = RACE.racers[RACE.me];
-    var steerIn = RACE.steer || (RACE.keys.left ? -1 : 0) + (RACE.keys.right ? 1 : 0);
+    var steerIn = clamp(RACE.steer || (RACE.keys.left ? -1 : 0) + (RACE.keys.right ? 1 : 0), -1, 1);
 
-    /* player: heading-based steering, auto throttle */
     if (!me.fin) {
-      var maxS = baseSpeed() * me.maxS * (1 + 0.045 * upgRank("engine"));
-      var onTrack = trackDist(me.x, me.y) < t.w * 0.5;
-      /* gas and brake, on the pads or on the keyboard; letting go keeps the car rolling */
+      /* the road gets quicker the further the run goes */
+      var ramp = 1 + Math.min(0.55, RACE.dist / 2600);
+      var maxS = baseSpeed() * me.maxS * (1 + 0.045 * upgRank("engine")) * ramp;
       var gasOn = RACE.gas || !!RACE.keys.up, brakeOn = RACE.brake || !!RACE.keys.down;
-      var thr = brakeOn ? 0.18 : (gasOn ? 1 : 0.62);
-      var target = maxS * thr * (onTrack ? 1 : (0.45 + 0.04 * upgRank("susp")));
-      var rate = (brakeOn ? 4.4 : (gasOn ? 2.3 : 1.5)) * (1 + 0.10 * upgRank("turbo"));
-      me.speed += (target - me.speed) * Math.min(1, dt * rate * (onTrack ? 1 : 1.6));
-      me.heading += steerIn * dt * 2.5 * (1 + 0.07 * upgRank("tyres")) * clamp(me.speed / maxS, 0.25, 1);
-      me.x += Math.cos(me.heading) * me.speed * dt;
-      me.y += Math.sin(me.heading) * me.speed * dt;
-      if (!onTrack) { me.speed *= 0.985; }
-      /* keep the car inside the frame */
-      me.x = clamp(me.x, 12, G.W - 12); me.y = clamp(me.y, 12, G.H - 12);
-      var far = trackDist(me.x, me.y);
-      if (far > t.w * 1.35) {
-        var an = trackAngleOf(me.x, me.y);
-        var bp = trackPos(an, 0);
-        me.x = bp.x; me.y = bp.y;
-        me.heading = Math.atan2(Math.cos(an) * t.ry, -Math.sin(an) * t.rx);
-        me.speed = baseSpeed() * me.maxS * 0.45;
-        pop("BACK ON TRACK", G.W / 2, G.H * 0.35, "#ffd24a", 16);
-      }
+      var thr = brakeOn ? 0.42 : (gasOn ? 1 : 0.82);
+      var rate = (brakeOn ? 3.4 : 2.0) * (1 + 0.10 * upgRank("turbo"));
+      me.speed += (maxS * thr - me.speed) * Math.min(1, dt * rate);
+      var lat = r.laneW * 3.2 * (1 + 0.07 * upgRank("tyres")) * clamp(me.speed / maxS, 0.35, 1);
+      me.x += steerIn * lat * dt;
+      var lim = r.w * 0.5 + r.laneW * 0.30;
+      if (Math.abs(me.x) > lim) { me.x = clamp(me.x, -lim, lim); me.speed *= 0.99; }
+      me.y -= me.speed * dt;
+      me.dist = Math.max(0, -me.y) / 12;
+      RACE.dist = me.dist;
+      if (me.dist >= RACE.target) { me.fin = RACE.t; finishRace(); return; }
     } else {
-      me.speed *= 0.985;
+      me.speed *= 0.99;
     }
 
-    /* bots: follow the loop (host / solo only - guests take the host snapshot) */
-    for (var i = 0; i < RACE.racers.length; i++) {
-      var r = RACE.racers[i];
-      if (r.me) continue;
+    if (RACE.invuln > 0) RACE.invuln -= dt;
+    var cw = Math.min(G.W, G.H) * 0.055, ch = cw * 1.9;
+
+    /* traffic: oncoming cars, so the closing speed is the two speeds added */
+    RACE.spawnT -= dt;
+    if (RACE.spawnT <= 0 && !me.fin) {
+      spawnTraffic();
+      RACE.spawnT = Math.max(0.34, 0.95 - Math.min(0.5, RACE.dist / 2200)) * (0.75 + rnd() * 0.5);
+    }
+    for (var i = RACE.traffic.length - 1; i >= 0; i--) {
+      var t2 = RACE.traffic[i];
+      t2.y += (t2.onc ? 1 : -1) * t2.v * dt;
+      if (t2.y > me.y + G.H * 0.55) { RACE.traffic.splice(i, 1); continue; }
+      if (!me.fin && RACE.invuln <= 0 &&
+          Math.abs(t2.x - me.x) < (cw + t2.w) * 0.44 && Math.abs(t2.y - me.y) < (ch + t2.h) * 0.44) {
+        /* a hit costs distance, not the race: respawn just behind the car that hit */
+        me.y = t2.y + (ch + t2.h) * 0.55 + 26;
+        me.x = clamp(t2.x + (me.x - t2.x) * 0.35, -r.w * 0.5 + cw, r.w * 0.5 - cw);
+        me.speed = Math.max(baseSpeed() * 0.30, me.speed * 0.42);
+        me.dist = Math.max(0, -me.y) / 12;
+        RACE.dist = me.dist;
+        RACE.invuln = 1.4;
+        Snd.over();
+      }
+    }
+
+    /* coins on the tarmac */
+    RACE.coinT -= dt;
+    if (RACE.coinT <= 0 && !me.fin) { spawnCoins(); RACE.coinT = 0.9 + rnd() * 1.1; }
+    for (var c = RACE.coinsArr.length - 1; c >= 0; c--) {
+      var co = RACE.coinsArr[c];
+      if (co.y > me.y + G.H * 0.45) { RACE.coinsArr.splice(c, 1); continue; }
+      if (!me.fin && Math.abs(co.x - me.x) < r.laneW * 0.42 && Math.abs(co.y - me.y) < ch * 0.55) {
+        RACE.coinsArr.splice(c, 1);
+        RACE.coinsGot++;
+        Snd.pickup();
+      }
+    }
+
+    /* rivals: they drive the same road, so the card can rank the field */
+    for (var j = 0; j < RACE.racers.length; j++) {
+      var q = RACE.racers[j];
+      if (q.me) continue;
       if (NET.role === "guest") {
-        if (r.tx !== undefined) {
+        if (q.tx !== undefined) {
           var k2 = Math.min(1, dt * 9);
-          r.x += (r.tx - r.x) * k2;
-          r.y += (r.ty - r.y) * k2;
-          r.speed = 1;
+          q.x += (q.tx - q.x) * k2;
+          q.y += (q.ty - q.y) * k2;
+          q.dist = Math.max(0, -q.y) / 12;
         }
         continue;
       }
-      if (r.fin) { r.speed *= 0.99; continue; }
-      var targetS = baseSpeed() * r.maxS * (r.bot ? (0.985 + 0.03 * Math.sin(RACE.t * 0.7 + i)) : 1);
-      r.speed += (targetS - r.speed) * Math.min(1, dt * 1.5);
-      var da = (r.speed * dt) / t.perim * Math.PI * 2;
-      r.a += da;
-      var p = trackPos(r.a, t.w * (r.lane || 0));
-      r.x = p.x; r.y = p.y;
+      if (q.fin) { q.dist = Math.max(q.dist, RACE.target); continue; }
+      q.speed += (baseSpeed() * q.maxS - q.speed) * Math.min(1, dt * 1.2);
+      q.y -= q.speed * dt;
+      if (-q.y / 12 >= RACE.target) { q.fin = RACE.t; q.dist = RACE.target; continue; }
+      if (q.y < me.y - G.H * 1.25) {
+        q.y = me.y + G.H * 0.45;
+        q.lane = Math.floor(rnd() * r.lanes);
+        q.x = laneX(q.lane);
+      }
+      q.dist = Math.max(0, -q.y) / 12;
     }
 
-    /* laps + progress */
-    for (var j = 0; j < RACE.racers.length; j++) {
-      var q = RACE.racers[j];
-      var ang = trackAngleOf(q.x, q.y);
-      if (!(NET.role === "guest" && !q.me)) q.prog = ang / (Math.PI * 2);
-      if (q.me) {
-        var onT = trackDist(q.x, q.y) < t.w * 0.62;
-        if (onT) {
-          var sec = Math.floor(ang / (Math.PI / 2)) % 4;
-          if (sec === 0) {
-            if (q.sec[1] && q.sec[2] && q.sec[3]) {
-              q.lap++;
-              q.sec = [false, false, false, false];
-            }
-          } else q.sec[sec] = true;
-        }
-        q.prevA = ang;
-      }
-      if (!q.fin && q.lap >= RACE.laps) {
-        q.fin = RACE.t;
-        if (q.me) { finishRace(); return; }
-      }
-    }
-
-    /* places by lap + progress */
-    var order = RACE.racers.slice().sort(function (a, b) {
-      if (a.fin && b.fin) return a.fin - b.fin;
-      if (a.fin) return -1;
-      if (b.fin) return 1;
-      return (b.lap + b.prog) - (a.lap + a.prog);
-    });
+    var order = RACE.racers.slice().sort(function (a, b) { return b.dist - a.dist; });
     for (var k = 0; k < order.length; k++) order[k].place = k + 1;
 
     if (NET.role === "host") netPushState();
@@ -2891,12 +2883,14 @@
   function drawRaceHud() {
     var me = RACE.racers[RACE.me];
     if (!me) return;
-    var lapEl = document.getElementById("rlap");
-    var posEl = document.getElementById("rpos");
+    var dEl = document.getElementById("rlap");
+    var cEl = document.getElementById("rpos");
     var spdEl = document.getElementById("rspeed");
     var tmEl = document.getElementById("rtime");
-    if (lapEl) lapEl.textContent = "LAP " + Math.min(RACE.laps, me.lap + 1) + "/" + RACE.laps;
-    if (posEl) posEl.textContent = me.place + "/" + RACE.racers.length;
+    var coEl = document.getElementById("rcoins");
+    if (dEl) dEl.textContent = Math.max(0, Math.ceil(RACE.target - RACE.dist)) + " M";
+    if (cEl) cEl.textContent = me.place + "/" + RACE.racers.length;
+    if (coEl) coEl.textContent = RACE.coinsGot + " C";
     if (spdEl) spdEl.textContent = Math.round(me.speed / 6) + " KM/H";
     if (tmEl) {
       var s = Math.floor(RACE.t);
@@ -2911,16 +2905,17 @@
       if (a.fin && b.fin) return a.fin - b.fin;
       if (a.fin) return -1;
       if (b.fin) return 1;
-      return (b.lap + b.prog) - (a.lap + a.prog);
+      return b.dist - a.dist;
     });
     var place = 1;
     for (var i = 0; i < order.length; i++) if (order[i].me) place = i + 1;
-    var coins = [300, 200, 120, 80, 60, 50, 40, 30][Math.min(7, place - 1)];
+    var dist = Math.floor(me.dist);
+    var coins = RACE.coinsGot * 5 + [120, 90, 70, 55, 45, 35, 30, 25][Math.min(7, place - 1)];
     SAVE.coins += coins;
     SAVE.runs = (SAVE.runs || 0) + 1;
-    SAVE.xp = (SAVE.xp || 0) + 120 + Math.max(0, 8 - place) * 30;
+    SAVE.xp = (SAVE.xp || 0) + 40 + Math.floor(dist / 8);
     SAVE.save();
-    RACE.results = { place: place, coins: coins, order: order };
+    RACE.results = { place: place, coins: coins, dist: dist, got: RACE.coinsGot, order: order };
     showRaceResults();
     Snd.stopEngine();
     CG.gameplayStop();
@@ -2932,14 +2927,14 @@
     var head = document.getElementById("rreshead");
     var cEl = document.getElementById("rrescoins");
     if (head) head.textContent = RACE.results.place === 1 ? "YOU WIN" : "FINISHED " + ordinal(RACE.results.place);
-    if (cEl) cEl.textContent = "+" + RACE.results.coins + " COINS  \u00b7  " + SAVE.coins + " TOTAL";
+    if (cEl) cEl.textContent = "+" + RACE.results.coins + " COINS  \u00b7  " + RACE.results.dist + " M  \u00b7  " + SAVE.coins + " TOTAL";
     if (box) {
       box.innerHTML = "";
       for (var i = 0; i < RACE.results.order.length; i++) {
         var r = RACE.results.order[i];
         var row = document.createElement("div");
         row.className = "rrow" + (r.me ? " me" : "");
-        row.innerHTML = '<b>' + (i + 1) + '</b><span>' + r.name + '</span><i>' + r.vname.toUpperCase() + '</i>';
+        row.innerHTML = '<b>' + (i + 1) + '</b><span>' + r.name + '</span><i>' + Math.floor(r.dist) + ' M</i>';
         box.appendChild(row);
       }
     }
@@ -2948,85 +2943,129 @@
     var rh = document.getElementById("racehud");
     if (rh) rh.classList.remove("on");
   }
+
   function ordinal(n) {
     return n + (n === 1 ? "ST" : n === 2 ? "ND" : n === 3 ? "RD" : "TH");
   }
 
+  function drawTree(x, y, s, dark) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = "rgba(0,0,0,0.26)";
+    ctx.beginPath(); ctx.ellipse(0, 16, 17, 6, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = dark ? "#1d5b34" : "#2b7a45";
+    ctx.beginPath(); ctx.arc(0, -10, 18, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(-10, 2, 13, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(11, 1, 12, 0, 6.283); ctx.fill();
+    ctx.fillStyle = dark ? "#2f7d4a" : "#3f9a5b";
+    ctx.beginPath(); ctx.arc(-4, -16, 10, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+
   function drawRace() {
-    var t = RACE.track;
-    if (!t) return;
+    var r = RACE.road;
+    if (!r) return;
     var me = RACE.racers[RACE.me];
-    var camA = me ? (me.heading !== undefined ? me.heading : Math.atan2(Math.cos(me.a) * t.ry, -Math.sin(me.a) * t.rx)) : 0;
-    var zoom = clamp(((G.W > G.H ? 0.35 : 0.72) * G.W) / Math.max(40, t.w), 2.0, 7.0);
-    if (me) zoom *= clamp(1.10 - (me.speed / (baseSpeed() * 1.7)) * 0.16, 0.92, 1.10);
-    ctx.fillStyle = bgGrad || "#070b14";
+    var camY = me ? me.y : 0;
+    /* the road stays put and the car moves across it: the whole width is on
+       screen, so nothing is ever hidden behind the camera */
+    var ox = G.W / 2, oy = G.H * 0.72 - camY;
+
+    /* grass either side of the tarmac */
+    var gg = ctx.createLinearGradient(0, 0, 0, G.H);
+    gg.addColorStop(0, "#1d5b34");
+    gg.addColorStop(1, "#123d22");
+    ctx.fillStyle = gg;
     ctx.fillRect(0, 0, G.W, G.H);
 
-    /* chase camera: the player's car sits low and centre and the track turns under it */
     ctx.save();
-    ctx.translate(G.W / 2, G.H * 0.72);
-    if (me) ctx.rotate(-camA - Math.PI / 2);
-    ctx.scale(zoom, zoom);
-    if (me) ctx.translate(-me.x, -me.y);
+    ctx.translate(ox, oy);
 
-    /* infield */
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(t.cx, t.cy, t.rx - t.w / 2, t.ry - t.w / 2, 0, 0, 6.283);
-    ctx.fillStyle = "rgba(6,10,18,0.92)";
-    ctx.fill();
-    ctx.restore();
+    /* mown stripes on the verges, so the ground reads as speed */
+    ctx.fillStyle = "rgba(255,255,255,0.035)";
+    var step = 150;
+    var y0 = Math.floor((camY - G.H * 1.3) / step) * step;
+    for (var y = y0; y < camY + G.H * 0.9; y += step) ctx.fillRect(-G.W * 1.5, y, G.W * 3, step / 2);
 
-    /* asphalt band */
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(t.cx, t.cy, t.rx + t.w / 2, t.ry + t.w / 2, 0, 0, 6.283);
-    ctx.ellipse(t.cx, t.cy, t.rx - t.w / 2, t.ry - t.w / 2, 0, 0, 6.283, true);
+    /* asphalt */
     ctx.fillStyle = "#26314a";
-    ctx.fill("evenodd");
-    ctx.restore();
+    ctx.fillRect(-r.w / 2, camY - G.H * 1.5, r.w, G.H * 2.4);
 
-    /* kerbs */
-    ctx.strokeStyle = "rgba(255,255,255,0.30)";
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(t.cx, t.cy, t.rx + t.w / 2, t.ry + t.w / 2, 0, 0, 6.283); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(t.cx, t.cy, t.rx - t.w / 2, t.ry - t.w / 2, 0, 0, 6.283); ctx.stroke();
-    ctx.strokeStyle = "rgba(var(--cyan-rgb),0.22)";
-    ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.ellipse(t.cx, t.cy, t.rx + t.w / 2 + 7, t.ry + t.w / 2 + 7, 0, 0, 6.283); ctx.stroke();
+    /* solid yellow edge lines */
+    ctx.fillStyle = "#ffd24a";
+    ctx.fillRect(-r.w / 2 - 5, camY - G.H * 1.5, 6, G.H * 2.4);
+    ctx.fillRect(r.w / 2 - 1, camY - G.H * 1.5, 6, G.H * 2.4);
 
-    /* dashed centre line */
-    ctx.setLineDash([16, 16]);
-    ctx.strokeStyle = "rgba(255,255,255,0.10)";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(t.cx, t.cy, t.rx, t.ry, 0, 0, 6.283); ctx.stroke();
-    ctx.setLineDash([]);
-
-    /* start / finish */
-    var sp = trackPos(0, 0);
-    ctx.save();
-    ctx.translate(sp.x, sp.y);
-    ctx.rotate(Math.atan2(Math.cos(0) * t.ry, -Math.sin(0) * t.rx) + Math.PI / 2);
-    var sq = 9, cols = 2, rows = Math.floor(t.w / sq);
-    for (var ry2 = 0; ry2 < rows; ry2++) {
-      for (var cx2 = 0; cx2 < cols; cx2++) {
-        ctx.fillStyle = ((ry2 + cx2) % 2 === 0) ? "#eaf2ff" : "#1a2334";
-        ctx.fillRect(-cols * sq / 2 + cx2 * sq, -rows * sq / 2 + ry2 * sq, sq, sq);
-      }
+    /* white lane dashes */
+    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    var dash = 46, period = 92;
+    var dy0 = Math.floor((camY - G.H * 1.3) / period) * period;
+    for (var li = 1; li < r.lanes; li++) {
+      var lx = -r.w / 2 + r.laneW * li - 2;
+      for (var yy = dy0; yy < camY + G.H * 0.9; yy += period) ctx.fillRect(lx, yy, 4, dash);
     }
-    ctx.restore();
 
-    /* racers */
-    for (var i = 0; i < RACE.racers.length; i++) {
-      var r = RACE.racers[i];
+    /* trees and bushes down both verges */
+    var tstep = 230;
+    var ty0 = Math.floor((camY - G.H * 1.4) / tstep) * tstep;
+    for (var ty = ty0; ty < camY + G.H * 1.0; ty += tstep) {
+      var h1 = Math.abs(Math.sin(ty * 0.013));
+      var h2 = Math.abs(Math.sin(ty * 0.017 + 2.1));
+      drawTree(-r.w / 2 - 48 - h1 * 70, ty, 0.9 + h1 * 0.5, true);
+      drawTree(r.w / 2 + 48 + h2 * 70, ty + tstep * 0.5, 0.85 + h2 * 0.55, false);
+      drawTree(-r.w / 2 - 130 - h2 * 90, ty + tstep * 0.62, 0.7 + h2 * 0.4, false);
+      drawTree(r.w / 2 + 130 + h1 * 90, ty - tstep * 0.28, 0.7 + h1 * 0.45, true);
+    }
+
+    /* coins */
+    for (var c = 0; c < RACE.coinsArr.length; c++) {
+      var co = RACE.coinsArr[c];
+      var wob = 1 + Math.sin((RACE.t + co.t) * 6) * 0.08;
       ctx.save();
-      ctx.translate(r.x, r.y);
-      ctx.rotate((r.heading !== undefined ? r.heading : Math.atan2(Math.cos(r.a) * t.ry, -Math.sin(r.a) * t.rx)) + Math.PI / 2);
-      var cw = Math.min(G.W, G.H) * 0.045, ch = cw * 1.9;
-      if (r.bike) { cw *= 0.78; ch = cw * 2.0; }
-      if (r.bike) drawBike(cw, ch, vehById(r.veh) || vehicle(), { a: r.colA, b: r.colB });
-      else drawCarBody(0, 0, cw, ch, r.colA, r.colB, { player: r.me });
-      if (r.me) drawChar(cw, ch, currentChar(), "car");
+      ctx.translate(co.x, co.y);
+      ctx.scale(wob, wob);
+      ctx.fillStyle = "#ffd24a";
+      ctx.beginPath(); ctx.arc(0, 0, co.r, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#b98a12";
+      ctx.beginPath(); ctx.arc(0, 0, co.r * 0.62, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#ffe89a";
+      ctx.beginPath(); ctx.arc(-co.r * 0.18, -co.r * 0.22, co.r * 0.28, 0, 6.283); ctx.fill();
+      ctx.restore();
+    }
+
+    /* oncoming traffic, drawn nose toward the player */
+    for (var i = 0; i < RACE.traffic.length; i++) {
+      var t2 = RACE.traffic[i];
+      ctx.save();
+      ctx.translate(t2.x, t2.y);
+      if (t2.onc) ctx.rotate(Math.PI);
+      drawCarBody(0, 0, t2.w, t2.h, t2.col[0], t2.col[1], {});
+      ctx.restore();
+    }
+
+    /* rivals */
+    for (var j = 0; j < RACE.racers.length; j++) {
+      var q = RACE.racers[j];
+      if (q.me) continue;
+      var qw = Math.min(G.W, G.H) * 0.055, qh = qw * 1.9;
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      if (q.bike) { qw *= 0.78; qh = qw * 2.0; drawBike(qw, qh, vehById(q.veh) || vehicle(), { a: q.colA, b: q.colB }); }
+      else drawCarBody(0, 0, qw, qh, q.colA, q.colB, {});
+      ctx.restore();
+    }
+
+    /* the player's car, low and centre, tilting into the steer */
+    if (me) {
+      var cw = Math.min(G.W, G.H) * 0.055, ch2 = cw * 1.9;
+      ctx.save();
+      ctx.translate(me.x, me.y);
+      ctx.rotate(clamp(RACE.steer || 0, -1, 1) * 0.10);
+      if (RACE.invuln > 0) ctx.globalAlpha = 0.45 + 0.35 * Math.sin(RACE.t * 26);
+      if (me.bike) { cw *= 0.78; ch2 = cw * 2.0; drawBike(cw, ch2, vehicle(), { a: me.colA, b: me.colB }); }
+      else drawCarBody(0, 0, cw, ch2, me.colA, me.colB, { player: true });
+      drawChar(cw, ch2, currentChar(), "car");
       ctx.restore();
     }
     ctx.restore();
@@ -3036,17 +3075,18 @@
       var sp = clamp(me.speed / (baseSpeed() * 1.45), 0, 1);
       if (sp > 0.30) {
         ctx.save();
-        ctx.globalAlpha = clamp((sp - 0.30) * 0.75, 0, 0.45);
+        ctx.globalAlpha = clamp((sp - 0.30) * 0.55, 0, 0.30);
         ctx.strokeStyle = "#bfeaff";
         ctx.lineWidth = 2;
-        var ox = G.W / 2, oy = G.H * 0.72, rr = Math.min(G.W, G.H);
+        var sox = G.W / 2, soy = G.H * 0.72, rr = Math.min(G.W, G.H);
         for (var si = 0; si < 16; si++) {
           var ang = -Math.PI / 2 + ((si / 15) * 2 - 1) * 1.15;
-          var r0 = rr * (0.34 + ((si * 29) % 12) / 60);
-          var r1 = r0 + rr * (0.10 + ((si * 17) % 9) / 40);
+          if (Math.abs(ang + Math.PI / 2) < 0.45) continue;
+          var r0 = rr * (0.40 + ((si * 29) % 12) / 60);
+          var r1 = r0 + rr * (0.05 + ((si * 17) % 9) / 60);
           ctx.beginPath();
-          ctx.moveTo(ox + Math.cos(ang) * r0, oy + Math.sin(ang) * r0);
-          ctx.lineTo(ox + Math.cos(ang) * r1, oy + Math.sin(ang) * r1);
+          ctx.moveTo(sox + Math.cos(ang) * r0, soy + Math.sin(ang) * r0);
+          ctx.lineTo(sox + Math.cos(ang) * r1, soy + Math.sin(ang) * r1);
           ctx.stroke();
         }
         ctx.restore();
@@ -3271,27 +3311,30 @@
   function netQuick(cb) {
     netConnect(function (ok) {
       if (!ok) { cb({ err: "offline" }); return; }
+      var myLv = levelInfo().lvl;
       var seen = {};
-      seen[myNetId] = 1;
+      seen[myNetId] = myLv;
       var decided = false;
+      /* rooms match by level: a low-level player races low-level players */
+      function near(id) { return Math.abs((seen[id] || 1) - myLv) <= 2; }
       NET.onMsg = function (t, d) {
         if (t.indexOf("/quick") < 0) return;
-        if (d.t === "hi" && d.from) seen[d.from] = 1;
-        if (d.t === "host" && d.code && !decided) {
+        if (d.t === "hi" && d.from) seen[d.from] = d.lv || 1;
+        if (d.t === "host" && d.code && !decided && Math.abs((d.lv || 1) - myLv) <= 2) {
           decided = true;
           cb({ role: "guest", code: d.code });
         }
       };
       netSub(TOPIC + "quick");
-      setTimeout(function () { netPub(TOPIC + "quick", { t: "hi" }); }, 120);
+      setTimeout(function () { netPub(TOPIC + "quick", { t: "hi", lv: myLv }); }, 120);
       setTimeout(function () {
         if (decided) return;
-        var ids = Object.keys(seen).sort();
+        var ids = Object.keys(seen).filter(near).sort();
         if (ids[0] === myNetId) {
           decided = true;
           var code = "Q" + Math.random().toString(36).slice(2, 5).toUpperCase();
           cb({ role: "host", code: code, players: ids.length });
-          setTimeout(function () { netPub(TOPIC + "quick", { t: "host", code: code }); }, 400);
+          setTimeout(function () { netPub(TOPIC + "quick", { t: "host", code: code, lv: myLv }); }, 400);
         } else {
           setTimeout(function () {
             if (decided) return;
