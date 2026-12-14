@@ -499,7 +499,7 @@
     color:#08131f;background:linear-gradient(180deg,var(--cyan),var(--cyan-d));touch-action:none;
     box-shadow:0 7px 0 rgba(4,7,14,.55), inset 0 3px 6px rgba(255,255,255,.35), inset 0 -7px 12px rgba(0,0,0,.25);}
   #rbrake{background:linear-gradient(180deg,#ff8a8a,#c33a3a);color:#1a0a0a;}
-  #rnitro{position:absolute;right:calc(46px + env(safe-area-inset-right));bottom:calc(172px + env(safe-area-inset-bottom));
+  #rnitro{position:fixed;right:calc(22px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom));z-index:7;
     display:none;width:82px;height:82px;border-radius:50%;border:0;pointer-events:auto;touch-action:none;
     font-size:11px;font-weight:900;letter-spacing:.1em;color:#04140c;
     background:linear-gradient(180deg,#7dffb0,#1f9e5c);
@@ -713,14 +713,8 @@
   </div>
 </div>
 
-<div id="rctrl">
-  <div id="rleft">
-    <button id="rbrake" class="rpad" aria-label="Brake">BRAKE</button>
-    <button id="rgas" class="rpad" aria-label="Speed">SPEED</button>
-  </div>
-  <button id="rnitro" aria-label="Nitro">NITRO</button>
-  <div id="rstick" aria-label="Steering stick"><div id="rknob"></div></div>
-</div>
+<button id="rnitro" aria-label="Nitro">NITRO</button>
+<div id="rctrl"></div>
 <div id="racehud">
   <div class="rpill" id="rlap">2000 M</div>
   <div class="rpill" id="rpos">1/8</div>
@@ -2812,9 +2806,9 @@
       /* the road gets quicker the further the run goes */
       var ramp = 1 + Math.min(0.55, RACE.dist / 2600);
       var maxS = baseSpeed() * me.maxS * (1 + 0.045 * upgRank("engine")) * ramp;
-      var gasOn = RACE.gas || !!RACE.keys.up, brakeOn = RACE.brake || !!RACE.keys.down;
-      var thr = brakeOn ? 0.42 : (gasOn ? 1 : 0.82);
-      var rate = (brakeOn ? 3.4 : 2.0) * (1 + 0.10 * upgRank("turbo"));
+      /* the speed climbs on its own: there is no brake to hold it back */
+      var thr = 1;
+      var rate = 2.0 * (1 + 0.10 * upgRank("turbo"));
       me.speed += (maxS * thr - me.speed) * Math.min(1, dt * rate);
       var lat = r.laneW * 3.2 * (1 + 0.07 * upgRank("tyres")) * clamp(me.speed / maxS, 0.35, 1);
       me.x += steerIn * lat * dt;
@@ -2956,6 +2950,7 @@
     if (cEl) cEl.textContent = "+" + RACE.results.coins + " COINS  \u00b7  " + RACE.results.dist + " M  \u00b7  " + SAVE.coins + " TOTAL";
     if (box) {
       box.innerHTML = "";
+      box.style.display = RACE.score ? "none" : "";
       for (var i = 0; i < RACE.results.order.length; i++) {
         var r = RACE.results.order[i];
         var row = document.createElement("div");
@@ -3290,10 +3285,9 @@
 
     if (!me.fin) {
       var base = baseSpeed() * me.maxS * (1 + 0.045 * upgRank("engine"));
-      var gasOn = RC.gas || !!RC.keys.up, brakeOn = RC.brake || !!RC.keys.down;
-      var thr = brakeOn ? 0.45 : (gasOn ? 1 : 0.90);
-      var target = base * thr * (RC.boostT > 0 ? 1.38 : 1);
-      var rate = (brakeOn ? 3.2 : 2.2) * (1 + 0.10 * upgRank("turbo"));
+      /* the car accelerates by itself; steering is the only job */
+      var target = base * (RC.boostT > 0 ? 1.38 : 1);
+      var rate = 2.2 * (1 + 0.10 * upgRank("turbo"));
       me.speed += (target - me.speed) * Math.min(1, dt * rate);
       var lat = t.w * 1.5 * (1 + 0.07 * upgRank("tyres")) * clamp(me.speed / base, 0.4, 1.2);
       me.off = clamp(me.off + steerIn * lat * dt, -maxOff, maxOff);
@@ -4713,7 +4707,8 @@
 
   function raceControls(on) {
     RACE.ctrlOn = !!on;
-    if (elRctrl) elRctrl.classList.toggle("on", !!on);
+    /* touch is drag and tap only: the pad layer never shows */
+    if (elRctrl) elRctrl.classList.remove("on");
     var m = document.getElementById("mute");
     if (m) m.style.display = on ? "none" : "";
     RACE.gas = false; RACE.brake = false; RACE.stick = 0;
@@ -4755,7 +4750,35 @@
     elStick.addEventListener("pointercancel", stickEnd);
     elStick.addEventListener("lostpointercapture", stickEnd);
   }
-  if (true) { setTimeout(function () { bindNitro(); }, 0); }
+  if (true) { setTimeout(function () { bindNitro(); bindDrag(); }, 0); }
+  /* drag anywhere to steer, tap to fire nitro: no stick, no pads */
+  var dragPtr = null, dragX0 = 0, dragT0 = 0, dragMoved = 0;
+  function bindDrag() {
+    cv.addEventListener("pointerdown", function (e) {
+      if (G.mode !== "race" && G.mode !== "rcrace") return;
+      dragPtr = e.pointerId; dragX0 = e.clientX; dragT0 = Date.now(); dragMoved = 0;
+      try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    }, { passive: true });
+    cv.addEventListener("pointermove", function (e) {
+      if (dragPtr !== e.pointerId) return;
+      var dx = e.clientX - dragX0;
+      dragMoved = Math.max(dragMoved, Math.abs(dx));
+      var st = clamp(dx / Math.max(60, G.W * 0.16), -1, 1);
+      if (G.mode === "rcrace") RC.steer = st;
+      else { RACE.steer = st; RACE.stick = st; }
+    }, { passive: true });
+    function end(e) {
+      if (dragPtr !== e.pointerId) return;
+      dragPtr = null;
+      if (dragMoved < 12 && Date.now() - dragT0 < 320 && G.mode === "rcrace") rcNitroFire();
+      if (G.mode === "rcrace") RC.steer = 0;
+      else { RACE.steer = 0; RACE.stick = 0; }
+    }
+    cv.addEventListener("pointerup", end);
+    cv.addEventListener("pointercancel", end);
+    cv.addEventListener("lostpointercapture", end);
+  }
+
   function bindNitro() {
     var nb = document.getElementById("rnitro");
     if (!nb) return;
