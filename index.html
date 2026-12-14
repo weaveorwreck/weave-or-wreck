@@ -3014,6 +3014,8 @@
         box.appendChild(row);
       }
     }
+    window.__lastRes = "dodge";
+    var rnx = document.getElementById("rnext"); if (rnx) rnx.style.display = "none";
     if (elRaceRes) elRaceRes.classList.add("show");
     raceControls(false);
     var rh = document.getElementById("racehud");
@@ -3536,6 +3538,8 @@
         box.appendChild(row);
       }
     }
+    window.__lastRes = "race";
+    var rnx2 = document.getElementById("rnext"); if (rnx2) rnx2.style.display = "";
     if (elRaceRes) elRaceRes.classList.add("show");
     var nb = document.getElementById("rnitro");
     if (nb) nb.style.display = "none";
@@ -5093,7 +5097,12 @@
   if (elLj) elLj.addEventListener("click", function (e) { e.stopPropagation(); joinRoom(); });
   if (elLcl) elLcl.addEventListener("click", function (e) { e.stopPropagation(); closeLobby(); });
   var elRa = $("ragain"), elRh = $("rhome");
-  if (elRa) elRa.addEventListener("click", function (e) { e.stopPropagation(); if (elRaceRes) elRaceRes.classList.remove("show"); startRaceLevel(RC.level || SAVE.rlvl || 1, 5); });
+  if (elRa) elRa.addEventListener("click", function (e) {
+    e.stopPropagation();
+    if (elRaceRes) elRaceRes.classList.remove("show");
+    if (window.__lastRes === "dodge") { startScore(); return; }
+    startRaceLevel(RC.level || SAVE.rlvl || 1, 5);
+  });
   var elRn = $("rnext");
   if (elRn) elRn.addEventListener("click", function (e) { e.stopPropagation(); if (elRaceRes) elRaceRes.classList.remove("show"); startRaceLevel((RC.level || SAVE.rlvl || 1) + 1, 5); });
   if (elRh) elRh.addEventListener("click", function (e) { e.stopPropagation(); if (elRaceRes) elRaceRes.classList.remove("show"); showHome(); });
