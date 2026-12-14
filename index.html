@@ -643,8 +643,10 @@
   #tctrl.on #tnitro2{display:none;}
   .tb:active{background:rgba(40,220,255,.35);}
   @media (min-width:820px) and (min-height:621px){
-    #garagePanel .gcard{width:min(1000px,92vw);max-height:92vh;}
-    #gpreview{height:330px;}
+    #garagePanel .gcard{width:min(1040px,94vw);max-height:92vh;}
+    #gview{flex:0 0 auto;}
+    #gpreview{height:clamp(220px,40vh,360px);flex:0 0 auto;}
+    #gscroll{flex:1 1 auto;min-height:150px;}
     #glist{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
   }
 </style>
@@ -8626,7 +8628,7 @@ window.GLTFLoader = GLTFLoader;
     var up = document.getElementById("upanel");
     if (up) up.className = (t === "upg") ? "on" : "";
     var gp = document.getElementById("garagePanel");
-    if (gp) gp.className = "show" + (t === "upg" ? " upg" : "");
+    if (gp) gp.className = (gp.classList.contains("show") ? "show" : "") + (t === "upg" ? " upg" : "");
     var ub = document.getElementById("uback");
     if (ub) ub.onclick = function (e) { e.stopPropagation(); setGarageTab("veh"); buildLists(); drawGaragePreview(); };
     var gv = document.getElementById("gview");
