@@ -2734,10 +2734,15 @@
   /* the default run: the highway with nobody else on it, distance is the score */
   function startScore() {
     RACE.score = true;
+    var plc = document.getElementById("rpos");
+    if (plc) plc.style.display = "";
     startRace(0);
+    if (plc) plc.style.display = "none";
     RACE.target = 1e9;
     var nc = document.getElementById("rcoins");
     if (nc) nc.style.display = "";
+    var pc = document.getElementById("rpos");
+    if (pc) pc.style.display = "none";
   }
 
   function startRaceFromRoster(roster, myId) {
@@ -3231,6 +3236,8 @@
     if (rh) rh.classList.add("on");
     var nc = document.getElementById("rcoins");
     if (nc) nc.style.display = "none";
+    var pc2 = document.getElementById("rpos");
+    if (pc2) pc2.style.display = "";
     raceControls(true);
     var nb = document.getElementById("rnitro");
     if (nb) { nb.style.display = "block"; nb.classList.remove("act"); }
