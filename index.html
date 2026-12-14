@@ -690,9 +690,7 @@
       </div>
     </div>
     <div class="gtabs">
-      <button id="gtabv" class="on">VEHICLES</button>
-      <button id="gtabc">CHARACTERS</button>
-      <button id="gtaba">ACCESSORIES</button>
+      <button id="gtabv" class="on">CARS</button>
       <button id="gtabu">UPGRADES</button>
     </div>
     <div id="gscroll">
@@ -756,7 +754,8 @@
     <div id="rreslist"></div>
     <div id="rrescoins"></div>
     <div class="lrow">
-      <button id="ragain">RACE AGAIN</button>
+      <button id="rnext">NEXT RACE</button>
+      <button id="ragain" class="alt">RACE AGAIN</button>
       <button id="rhome" class="alt">HOME</button>
     </div>
   </div>
@@ -1083,12 +1082,10 @@
     { id: "slowmo", name: "Slow-Mo Start", price: 600, blurb: "First 6 seconds at 70% speed" },
     { id: "dblcoin", name: "Double Coins", price: 900, blurb: "Coins earned at 2x all run" }
   ];
+  /* two modes and nothing else: the highway dodger, and the six-car circuit race */
   var MODES = [
-    { id: "score",    name: "SCORE RUN",   sub: "HIGHWAY \u00b7 DISTANCE AND COINS",       lvl: 1, time: 0, score: true },
-    { id: "endless",  name: "ENDLESS",     sub: "TOP-DOWN DODGER \u00b7 CHASE THE MULTIPLIER", lvl: 1, time: 0 },
-    { id: "race",     name: "RACING",      sub: "NEON CIRCUIT \u00b7 OVERTAKE TO FIRST",   lvl: 4, time: 0, race: true },
-    { id: "attack",   name: "TIME ATTACK", sub: "NEAR MISSES ONLY \u00b7 60s",              lvl: 6, time: 60, nearOnly: true },
-    { id: "survival", name: "SURVIVAL",    sub: "ONE HIT \u00b7 FASTER ROAD",               lvl: 8, time: 0, oneHit: true, fast: 1.25 }
+    { id: "dodge", name: "DODGING", sub: "HIGHWAY TRAFFIC \u00b7 DISTANCE AND COINS", time: 0, score: true },
+    { id: "race",  name: "RACING",  sub: "SIX CARS \u00b7 START LAST \u00b7 OVERTAKE TO FIRST", time: 0, race: true }
   ];
   function modeById(id) {
     for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) return MODES[i];
@@ -1166,7 +1163,7 @@
   }
   function wornAcc() { return accById(SAVE.acc); }
   function ownsAcc(id) { return (SAVE.accs || []).indexOf(id) >= 0; }
-  var LEVELS = [0, 900, 3200, 8500, 18000, 35000, 65000, 110000];
+  var LEVELS = [0, 250, 700, 1400, 2400, 3800, 5600, 7800];
   var MILESTONES = [500, 1500, 3000, 5000, 8000, 12000];
   var MILESTONE_COINS = [40, 90, 150, 250, 400, 600];
   var COIN_BOOST_SECS = 15;
@@ -1493,32 +1490,26 @@
     drawHomePreview();
     var nu = nextUnlock();
     if (elHnext) {
-      if (!nu) elHnext.textContent = "ALL VEHICLES UNLOCKED";
-      else if (li.lvl < nu.lvl) elHnext.textContent = "NEXT: " + nu.name.toUpperCase() + "  \u00b7  LVL " + nu.lvl + "  \u00b7  " + nu.price + "c  \u00b7  " + (LEVELS[nu.lvl - 1] - li.xp) + " XP TO GO";
-      else {
-        var need = Math.max(0, nu.price - SAVE.coins);
-        elHnext.textContent = "NEXT: " + nu.name.toUpperCase() + "  \u00b7  " + (need > 0 ? "NEED " + need + " MORE COINS" : "READY IN GARAGE");
-      }
+      if (!nu) elHnext.textContent = "ALL CARS EARNED";
+      else if (li.lvl < nu.lvl) elHnext.textContent = "NEXT CAR: " + nu.name.toUpperCase() + "  \u00b7  LEVEL " + nu.lvl + "  \u00b7  " + Math.max(0, (LEVELS[nu.lvl - 1] || 0) - li.xp) + " XP TO GO";
+      else elHnext.textContent = "NEXT CAR: " + nu.name.toUpperCase() + "  \u00b7  READY IN GARAGE";
     }
   }
 
   function renderModes() {
     var row = document.getElementById("mrow");
     if (!row) return;
-    var lvl = levelInfo().lvl;
     row.innerHTML = "";
     for (var i = 1; i < MODES.length; i++) {
       (function (m) {
-        var open = lvl >= m.lvl;
         var b = document.createElement("button");
-        b.className = "mtile " + (open ? "open" : "lock");
-        if (!open) b.disabled = true;
-        b.innerHTML = "<i class=\"lk\">" + (open ? "PLAY" : "LVL " + m.lvl) + "</i><b>" + m.name + "</b><span>" + m.sub + "</span>";
-        if (open) b.addEventListener("click", function (e) {
+        b.className = "mtile open";
+        b.innerHTML = "<i class=\"lk\">PLAY</i><b>" + m.name + "</b><span>" + m.sub + "</span>";
+        b.addEventListener("click", function (e) {
           e.stopPropagation();
           Snd.unlock();
           if (m.score) startScore();
-          else if (m.race) openLobby();
+          else if (m.race) startRaceLevel(SAVE.rlvl || 1, 5);
           else startRun(m.id);
         });
         row.appendChild(b);
@@ -2100,11 +2091,13 @@
 
   function buildLists() { renderVeh(); renderChars(); renderAccs(); buildBoosters(); }
 
+  /* cars are earned with XP, not bought: the level opens the car, the garage just selects it */
+  function vehUnlocked(v) { return levelInfo().lvl >= (v.lvl || 1); }
   function buyVehicle(v) {
-    if (SAVE.coins < v.price || SAVE.owned.indexOf(v.id) >= 0) return;
-    SAVE.coins -= v.price; SAVE.owned.push(v.id); SAVE.veh = v.id; SAVE.save();
+    if (!vehUnlocked(v)) return;
+    if (SAVE.owned.indexOf(v.id) < 0) SAVE.owned.push(v.id);
+    SAVE.veh = v.id; SAVE.save();
     applyVehicle(); buildGarage(); Snd.pickup();
-    pop("UNLOCKED", G.W / 2, G.H * 0.4, "#ffd24a", 20);
   }
   function buyChar(ch) {
     var rar = RARITY[ch.rar] || RARITY.common;
@@ -2185,8 +2178,8 @@
         var v2 = sel.item;
         if (sel.active) { label = "IN USE"; dis = true; cls = "worn"; }
         else if (sel.owned) { label = "SELECT"; cls = "own"; fn = function () { SAVE.veh = v2.id; SAVE.save(); applyVehicle(); buildGarage(); Snd.pickup(); }; }
-        else if (levelInfo().lvl < v2.lvl) { label = "REACH LEVEL " + v2.lvl; dis = true; }
-        else { label = "BUY " + v2.price + " COINS"; dis = SAVE.coins < v2.price; fn = function () { buyVehicle(v2); }; }
+        else if (!vehUnlocked(v2)) { label = "EARN AT LEVEL " + v2.lvl; dis = true; }
+        else { label = "SELECT"; cls = "own"; fn = function () { buyVehicle(v2); }; }
       } else if (sel.kind === "char") {
         var c2 = sel.item;
         if (sel.active) { label = "WEARING"; dis = true; cls = "worn"; }
@@ -2219,8 +2212,8 @@
   ];
   var upSel = 0;
   /* each rank of a module opens at a level, so the car grows with the player */
-  var UPG_LVL = [2, 4, 6, 8, 10];
-  function upLvReq(rank) { return UPG_LVL[Math.min(UPG_LVL.length - 1, Math.max(0, rank - 1))]; }
+  /* nothing is gated: coins are the only thing an upgrade asks for */
+  function upLvReq(rank) { return 0; }
   function upgRank(id) { return (SAVE.upg && SAVE.upg[id]) || 0; }
   function upgPrice(u) {
     var r = upgRank(u.id);
@@ -2337,7 +2330,7 @@
   function renderVeh() {
     elGlist.innerHTML = "";
     VEHICLES.forEach(function (v) {
-      var owned = SAVE.owned.indexOf(v.id) >= 0;
+      var owned = SAVE.owned.indexOf(v.id) >= 0 || vehUnlocked(v);
       var active = SAVE.veh === v.id;
       var picked = gSel.kind === "veh" && gSel.id === v.id;
       var row = document.createElement("div");
@@ -2373,8 +2366,8 @@
       else if (owned) {
         btn.textContent = "SELECT";
         btn.addEventListener("click", function (e) { e.stopPropagation(); SAVE.veh = v.id; SAVE.save(); applyVehicle(); buildGarage(); Snd.pickup(); });
-      } else if (levelInfo().lvl < v.lvl) { btn.textContent = "LVL " + v.lvl; btn.disabled = true; btn.title = "Reach level " + v.lvl; }
-      else { btn.textContent = "VIEW"; btn.addEventListener("click", function (e) { e.stopPropagation(); pick("veh", v.id); }); }
+      } else if (!vehUnlocked(v)) { btn.textContent = "LEVEL " + v.lvl; btn.disabled = true; btn.title = "Earn it at level " + v.lvl; }
+      else { btn.textContent = "SELECT"; btn.addEventListener("click", function (e) { e.stopPropagation(); buyVehicle(v); }); }
       row.appendChild(btn);
       elGlist.appendChild(row);
     });
@@ -3383,7 +3376,7 @@
     var maxOff = t.w * 0.5 - t.w * 0.09;
 
     if (!me.fin) {
-      var base = baseSpeed() * me.maxS * (1 + 0.045 * upgRank("engine"));
+      var base = baseSpeed() * me.maxS * (1 + 0.045 * upgRank("engine")) * 1.3;
       /* the car accelerates by itself; steering is the only job */
       var target = base * (RC.boostT > 0 ? 1.38 : 1);
       var rate = 2.2 * (1 + 0.10 * upgRank("turbo"));
@@ -3434,7 +3427,7 @@
       }
       if (!isFinite(r.off)) r.off = 0;
       if (!isFinite(r.drift)) r.drift = 0;
-      var rs = baseSpeed() * r.maxS * (1 + 0.045 * upgRank("engine")) * (RC.boss ? 1.10 : 1) * (r.bot ? (0.97 + 0.05 * Math.sin(RC.t * 0.6 + i)) : 1);
+      var rs = baseSpeed() * r.maxS * (1 + 0.045 * upgRank("engine")) * 1.3 * (RC.boss ? 1.10 : 1) * (r.bot ? (0.97 + 0.05 * Math.sin(RC.t * 0.6 + i)) : 1);
       r.speed += (rs - r.speed) * Math.min(1, dt * 1.4);
       var rda = (r.speed * dt) / Math.max(60, t.perim / (Math.PI * 2));
       r.a += rda;
@@ -3520,7 +3513,8 @@
     });
     var place = 1;
     for (var i = 0; i < order.length; i++) if (order[i].me) place = i + 1;
-    var cash = [150, 110, 85, 65, 50, 40, 32, 25][Math.min(7, place - 1)];
+    var cash = [400, 300, 240, 190, 150, 120, 100, 80][Math.min(7, place - 1)];
+    if (RC.boss) cash = Math.round(cash * 1.6);
     SAVE.coins += cash;
     SAVE.xp = (SAVE.xp || 0) + 70 + Math.max(0, 6 - place) * 30;
     SAVE.runs = (SAVE.runs || 0) + 1;
@@ -5099,7 +5093,9 @@
   if (elLj) elLj.addEventListener("click", function (e) { e.stopPropagation(); joinRoom(); });
   if (elLcl) elLcl.addEventListener("click", function (e) { e.stopPropagation(); closeLobby(); });
   var elRa = $("ragain"), elRh = $("rhome");
-  if (elRa) elRa.addEventListener("click", function (e) { e.stopPropagation(); startRace(7); });
+  if (elRa) elRa.addEventListener("click", function (e) { e.stopPropagation(); if (elRaceRes) elRaceRes.classList.remove("show"); startRaceLevel(RC.level || SAVE.rlvl || 1, 5); });
+  var elRn = $("rnext");
+  if (elRn) elRn.addEventListener("click", function (e) { e.stopPropagation(); if (elRaceRes) elRaceRes.classList.remove("show"); startRaceLevel((RC.level || SAVE.rlvl || 1) + 1, 5); });
   if (elRh) elRh.addEventListener("click", function (e) { e.stopPropagation(); if (elRaceRes) elRaceRes.classList.remove("show"); showHome(); });
   var elHomeBtn = $("homebtn");
   if (elHomeBtn) elHomeBtn.addEventListener("click", function (e) { e.stopPropagation(); showHome(); });
