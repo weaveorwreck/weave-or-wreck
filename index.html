@@ -645,7 +645,7 @@
 <div id="rctrl">
   <div id="rleft">
     <button id="rbrake" class="rpad" aria-label="Brake">BRAKE</button>
-    <button id="rgas" class="rpad" aria-label="Gas">GAS</button>
+    <button id="rgas" class="rpad" aria-label="Speed">SPEED</button>
   </div>
   <div id="rstick" aria-label="Steering stick"><div id="rknob"></div></div>
 </div>
@@ -1855,10 +1855,10 @@
     var land2 = window.innerWidth > window.innerHeight;
     var hint = document.getElementById("orghint");
     if (hint) {
-      var want = (G.mode === "play" || G.mode === "race") ? "portrait" : "landscape";
-      var off = (want === "landscape" && !land2) || (want === "portrait" && land2);
-      hint.classList.toggle("show", off);
-      hint.textContent = want === "landscape" ? "TURN SIDEWAYS FOR THE BIG MENU" : "TURN UPRIGHT TO DRIVE";
+      /* only the menu suggests turning the phone; never during a run or a race */
+      var menu = (G.mode === "home" || G.mode === "lobby");
+      hint.classList.toggle("show", menu && !land2);
+      hint.textContent = "TURN SIDEWAYS FOR THE BIG MENU";
     }
     document.body.classList.toggle("portrait", !land2);
   }
