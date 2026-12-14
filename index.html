@@ -1233,6 +1233,7 @@
     if (G.cans.length) G.cans.forEach(function (c, idx) { if (c.lane != null) c.x = laneCenter(c.lane); });
 
     checkOrientation();
+    document.body.classList.toggle("portrait", window.innerWidth <= window.innerHeight);
 
     lightSprite = makeRadial(256, "rgba(120,175,255,0.20)", "rgba(120,175,255,0)");
     glowSprite = makeRadial(128, "rgba(255,255,255,0.85)", "rgba(255,255,255,0)");
