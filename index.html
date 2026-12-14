@@ -642,6 +642,10 @@
   #tnitro2{right:128px;width:74px;height:74px;font-size:11px;}
   #tctrl.on #tnitro2{display:none;}
   .tb:active{background:rgba(40,220,255,.35);}
+  @media (max-width:520px){
+    #gview{flex:0 0 auto;}
+    #gpreview{flex:0 0 auto;height:clamp(150px,26vh,220px);}
+  }
   @media (min-width:820px) and (min-height:621px){
     #garagePanel .gcard{width:min(1040px,94vw);max-height:92vh;}
     #gview{flex:0 0 auto;}
