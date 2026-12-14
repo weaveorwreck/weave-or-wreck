@@ -11167,6 +11167,14 @@ window.GLTFLoader = GLTFLoader;
       }
     }
 
+    /* horizon haze: the race sky bleeds over the rooftops and the far road */
+    var haze = ctx.createLinearGradient(0, 0, 0, G.H * 0.46);
+    haze.addColorStop(0, "rgba(82,18,49,0.60)");
+    haze.addColorStop(0.55, "rgba(82,18,49,0.22)");
+    haze.addColorStop(1, "rgba(82,18,49,0)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, G.W, G.H * 0.46);
+
     /* speed streaks at the edges when fast */
     var spd = curSpeed() / (baseSpeed() * 2.2);
     if (spd > 0.35) {
