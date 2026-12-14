@@ -7238,7 +7238,7 @@ window.GLTFLoader = GLTFLoader;
       R.clock = new T.Clock();
     }
     buildWorld();
-    var colors = [0x4deaff, 0xff7a45, 0x8cff78, 0xffcf5e, 0xff6aa8, 0xb48cff];
+    var colors = [0x4deaff, 0xff3fb0, 0x8cff78, 0xffcf5e, 0xff6aa8, 0xb48cff];
     S.me = makeCar(opts.color || colors[0], 0x0a2a38, 1, opts.body || "hatch");
     S.me.position.set(S.off, 0, 0);
     /* the player must never be confused with a rival: bright underglow plus a fixed marker ring */
@@ -7435,9 +7435,9 @@ window.GLTFLoader = GLTFLoader;
     }
     S.rank = 1 + ahead;
 
-    var camTarget = S.me.position.x * (R.port ? 0.45 : 0.6);
+    var camTarget = S.me.position.x * (R.port ? 0.45 : 0.6) + (R.heroX || 0);
     R.cam.position.x += (camTarget - R.cam.position.x) * Math.min(1, dt * 4);
-    R.cam.position.z = S.me.position.z + R.cz + S.speed * 0.035;
+    R.cam.position.z = S.me.position.z + R.cz + (R.heroX ? 0 : S.speed * 0.035);
     R.cam.position.y = R.cy + (S.shake > 0 ? Math.sin(S.t * 40) * 0.18 * S.shake : 0);
     R.cam.lookAt(S.me.position.x * 0.5, R.cl, S.me.position.z + R.cfz);
     var baseFov = R.port ? 74 : 62;
@@ -7535,6 +7535,15 @@ window.GLTFLoader = GLTFLoader;
         stage: S.stage, speed: S.speed
       };
     },
+    heroCam: function (o) {
+      o = o || {};
+      R.cy = o.y != null ? o.y : 1.15;
+      R.cz = o.z != null ? o.z : 5.2;
+      R.cl = o.cl != null ? o.cl : 0.80;
+      R.cfz = o.cfz != null ? o.cfz : -2.6;
+      R.heroX = o.x != null ? o.x : 0.95;
+    },
+    camReset: function () { R.cy = 3.5; R.cz = 7.4; R.cl = 1.1; R.cfz = -10; R.heroX = 0; },
     step: function (n, dt) { for (var i = 0; i < (n || 1); i++) update(dt || 1 / 60); if (R.renderer) R.renderer.render(R.scene, R.cam); }
   };
 })();
