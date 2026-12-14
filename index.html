@@ -7074,7 +7074,7 @@ window.GLTFLoader = GLTFLoader;
     S.stage = opts.stage || 1;
     S.len = [1400, 1900, 2400][Math.min(2, S.stage - 1)];
     S.dist = 0; S.speed = 0; S.off = laneX(1); S.t = 0; S.done = false;
-    S.boostT = 0; S.nitroT = 0; S.shieldT = 0; S.hitT = 0; S.shake = 0; S.nitroCharges = 0; S.coins = 0;
+    S.boostT = 0; S.nitroT = 0; S.shieldT = 0; S.hitT = 0; S.shake = 0; S.nitroCharges = 0; S.coins = 0; S.started = false;
     S.maxSpeed = opts.maxSpeed || 52;
     S.onHud = opts.onHud || null;
     S.onFinish = opts.onFinish || null;
@@ -7161,6 +7161,7 @@ window.GLTFLoader = GLTFLoader;
     S.t += dt;
     var i, h, dz;
     var gas = S.keys.up || S.keys.w || S.touchGas;
+    if (gas && !S.started) S.started = true;   /* the field holds until the player moves, so the grid is there to see */
     var target = gas ? S.maxSpeed * (S.boostT > 0 ? 1.9 : 1) * (S.nitroT > 0 ? 1.55 : 1) : 0;
     if (S.hitT > 0) target *= 0.4;
     S.speed += (target - S.speed) * Math.min(1, dt * (S.speed < target ? 0.6 : 1.8));
@@ -7229,7 +7230,7 @@ window.GLTFLoader = GLTFLoader;
     var ahead = 0;
     for (i = 0; i < S.cars.length; i++) {
       var c = S.cars[i];
-      var want = c.max * (0.97 + 0.03 * Math.sin(S.t * 0.7 + i));
+      var want = S.started ? c.max * (0.97 + 0.03 * Math.sin(S.t * 0.7 + i)) : 0;
       var dodge = 0;
       for (var j = 0; j < S.hazards.length; j++) {
         var hz2 = S.hazards[j];
