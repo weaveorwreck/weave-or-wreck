@@ -3207,77 +3207,66 @@
     invuln: 0, hitFlash: 0, note: ""
   };
 
+  /* ===== RACING: one highway, projected with a real vanishing point ===== */
   function rcSeedFor(lv) { return lv * 1.7 + 0.4; }
-  function rcCurve(a) { return 1 + 0.16 * Math.sin(3 * a + RC.seed) + 0.09 * Math.sin(5 * a + RC.seed * 1.7); }
-  function rcPt(a) {
-    var t = RC.track, k = rcCurve(a);
-    return { x: t.cx + t.rx * k * Math.cos(a), y: t.cy + t.ry * k * Math.sin(a) };
-  }
-  function rcTan(a) {
-    var p1 = rcPt(a - 0.012), p2 = rcPt(a + 0.012);
-    return Math.atan2(p2.y - p1.y, p2.x - p1.x);
-  }
-  function rcPos(a, off) {
-    var p = rcPt(a), h = rcTan(a) + Math.PI / 2;
-    return { x: p.x + Math.cos(h) * off, y: p.y + Math.sin(h) * off };
-  }
-  function rcPerim() {
-    var t = RC.track, s = 0, prev = rcPt(0), i, p;
-    for (i = 1; i <= 64; i++) { p = rcPt(i / 64 * Math.PI * 2); s += Math.hypot(p.x - prev.x, p.y - prev.y); prev = p; }
-    return s;
-  }
 
-  function rcBuildTrack() {
-    var W = G.W, H = G.H;
-    RC.track = { cx: 0, cy: 0, rx: Math.max(W, H) * 1.35, ry: Math.max(W, H) * 1.12, w: Math.min(W, H) * 0.74 };
-    RC.track.perim = rcPerim();
+  var RCC = { near: 6.5, horizon: 0.40, spread: 0.086, camSide: 0.55, far: 340 };
+
+  function rcBuildTrack() { RC.track = { lanes: 4, laneW: 3.7, halfW: 7.4, edge: 1.1 }; }
+  function rcRaceDist(level) { return 2200 + (level || 1) * 180; }
+  function rcTopSpeed() { return 46 * vehicle().speed * (1 + 0.055 * upgRank("engine")); }
+  function rcLaneOff(i) { var t = RC.track; return -t.halfW + t.laneW * (i + 0.5); }
+  function rcProj(z, off) {
+    var k = RCC.near / Math.max(0.6, z);
+    var hz = G.H * (G.W > G.H ? RCC.horizon : 0.30);
+    return { x: G.W / 2 + (off - RC.camOff) * (G.W * RCC.spread) * k, y: hz + (G.H - hz) * k, k: k };
   }
+  function rcUnit() { return G.W * RCC.spread; }
 
   function rcRacerMe() {
     var v = vehicle(), col = vehCol(v);
-    return { id: "me", name: "YOU", me: true, x: 0, y: 0, a: 0, off: 0, speed: 0, lap: 0, prog: 0, place: 6,
-      colA: col.a, colB: col.b, veh: v.id, bike: v.type === "bike", maxS: raceCarSpeed(v), vname: v.name };
+    return { id: "me", netId: myNetId || "me", name: "YOU", me: true, bot: false, remote: false,
+      d: 0, off: rcLaneOff(1), speed: 0, prog: 0, place: 6, fin: 0,
+      colA: col.a, colB: col.b, veh: v.id, bike: v.type === "bike", maxS: 1, vname: v.name };
   }
   function rcRacerBot(i) {
     var pool = VEHICLES.slice().sort(function (a, b) { return a.price - b.price; });
     var v = pool[Math.min(pool.length - 1, 1 + (i % (pool.length - 1)))];
     var c = BOT_COLS[i % BOT_COLS.length];
-    return { id: "b" + i, name: BOT_NAMES[i % BOT_NAMES.length], bot: true, x: 0, y: 0, a: 0, off: 0, speed: 0,
-      lap: 0, prog: 0, place: 1, colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike",
-      maxS: raceCarSpeed(v) * (0.96 + rnd() * 0.08), vname: v.name, lane: i % 4, drift: rnd() * 6 };
+    return { id: "b" + i, name: BOT_NAMES[i % BOT_NAMES.length], bot: true, remote: false,
+      d: 0, off: rcLaneOff(i % 4), speed: 0, prog: 0, place: 1, fin: 0,
+      colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike",
+      maxS: raceCarSpeed(v) * (0.90 + rnd() * 0.10), vname: v.name, drift: rnd() * 6, wob: rnd() * 6 };
   }
 
   function rcBuildLevel(level) {
-    var i, a, off, t = RC.track;
+    var i, t = RC.track;
     RC.level = level;
     RC.boss = (level % 6 === 0);
     RC.seed = rcSeedFor(level);
+    RC.raceDist = rcRaceDist(level);
     RC.obs = []; RC.pads = []; RC.orbs = []; RC.cans = [];
-    var nObs = Math.round((5 + level * 1.2) * (RC.boss ? 1.5 : 1));
-    var kinds = ["hammer", "roller", "crate", "barrel", "fan"];
+    var span = RC.raceDist - 320;
+    var nObs = Math.round(10 + level * 1.6) * (RC.boss ? 1.35 : 1);
+    var kinds = ["hammer", "roller", "crate", "barrel"];
     for (i = 0; i < nObs; i++) {
-      a = 0.45 + (i / nObs) * 5.4 + rnd() * 0.12;
-      off = (rnd() * 2 - 1) * (t.w * 0.36);
-      RC.obs.push({ a: a, off: off, kind: kinds[i % kinds.length], ph: rnd() * 6.28 });
+      RC.obs.push({ d: 320 + (i / nObs) * span + rnd() * 45, off: (rnd() * 2 - 1) * (t.halfW - 1.3),
+        kind: kinds[i % kinds.length], ph: rnd() * 6.28 });
     }
-    var nPads = 3 + Math.floor(level / 2);
-    for (i = 0; i < nPads; i++) RC.pads.push({ a: 0.9 + (i / nPads) * 5.2, off: (rnd() * 2 - 1) * (t.w * 0.28), on: 1 });
-    for (i = 0; i < 3; i++) RC.orbs.push({ a: 1.6 + i * 1.7, off: (rnd() * 2 - 1) * (t.w * 0.30), got: 0 });
-    for (i = 0; i < 3; i++) RC.cans.push({ a: 2.3 + i * 1.6, off: (rnd() * 2 - 1) * (t.w * 0.30), got: 0 });
+    var nPads = 4 + Math.floor(level / 2);
+    for (i = 0; i < nPads; i++) RC.pads.push({ d: 260 + (i / nPads) * span, off: (rnd() * 2 - 1) * (t.halfW - 1.6), on: 1 });
+    for (i = 0; i < 4; i++) RC.orbs.push({ d: 420 + i * (span / 4), off: rcLaneOff(i % 4), got: 0 });
+    for (i = 0; i < 4; i++) RC.cans.push({ d: 520 + i * (span / 4), off: rcLaneOff((i + 2) % 4), got: 0 });
   }
 
   function rcGrid(list) {
     RC.racers = list;
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
-      /* the player starts at the back of the grid */
-      var slot = r.me ? list.length - 1 : i;
-      r.a = -0.10 - slot * 0.085;
-      r.off = (slot % 2 === 0 ? -1 : 1) * RC.track.w * 0.26;
-      r.speed = 0; r.lap = 0; r.prog = 0; r.fin = 0;
-      if (!isFinite(r.off)) r.off = 0;
-      if (!isFinite(r.drift)) r.drift = 0;
-      var p = rcPos(r.a, r.off); r.x = p.x; r.y = p.y;
+      var slot = r.me ? list.length : i;   /* the player starts one row behind the last rival */
+      r.d = -(slot * 7);
+      r.off = rcLaneOff(slot % 4);
+      r.speed = 0; r.prog = 0; r.fin = 0;
     }
   }
 
@@ -3294,7 +3283,7 @@
       var v = VEHICLES[Math.min(VEHICLES.length - 1, 2 + g)];
       var c = BOT_COLS[(g + 3) % BOT_COLS.length];
       list.push({ id: guests[g].id, netId: guests[g].id, name: guests[g].name || ("RACER " + (g + 1)),
-        bot: false, remote: true, x: 0, y: 0, a: 0, off: 0, drift: 0, speed: 0, lap: 0, prog: 0, place: 1,
+        bot: false, remote: true, d: 0, off: rcLaneOff(g % 4), speed: 0, prog: 0, place: 1, fin: 0,
         colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike", maxS: raceCarSpeed(v), vname: v.name });
     }
     var want = Math.max(0, Math.min(5 - guests.length, (seats === undefined ? 5 : seats)));
@@ -3302,7 +3291,6 @@
     rcBegin(list, 0);
   }
 
-  /* the guest starts the same neon circuit as the host, with the room's humans in it */
   function startRaceLevelRoster(roster, myId, startAt) {
     RC.phase = "count"; RC.cd = 3.0; RC.t = 0; RC.results = null;
     RC.boostT = 0; RC.nitro = 0; RC.shield = 0; RC.invuln = 0; RC.hitFlash = 0; RC.steer = 0;
@@ -3315,13 +3303,11 @@
       if (!e || !e.id) continue;
       var v = vehById(e.v) || VEHICLES[0];
       var isMe = (e.id === myId);
-      list.push({
-        id: e.id, netId: e.id, name: isMe ? "YOU" : String(e.n || ("RACER " + (i + 1))),
+      list.push({ id: e.id, netId: e.id, name: isMe ? "YOU" : String(e.n || ("RACER " + (i + 1))),
         me: isMe, bot: false, remote: !isMe,
-        x: 0, y: 0, a: 0, off: 0, drift: 0, speed: 0, lap: 0, prog: 0, place: 1, fin: 0,
+        d: 0, off: rcLaneOff(list.length % 4), speed: 0, prog: 0, place: 1, fin: 0,
         colA: e.a || v.a, colB: e.b || v.b, veh: v.id, bike: !!e.bike,
-        maxS: e.ms || raceCarSpeed(v), vname: e.vn || v.name
-      });
+        maxS: e.ms || raceCarSpeed(v), vname: e.vn || v.name });
       if (isMe) meIdx = list.length - 1;
     }
     while (list.length < 6) list.push(rcRacerBot(list.length));
@@ -3333,6 +3319,7 @@
     rcGrid(list);
     RC.me = meIdx;
     RC.on = true;
+    RC.camOff = list[meIdx] ? list[meIdx].off * RCC.camSide : 0;
     G.mode = "rcrace";
     if (elHome) elHome.classList.remove("show");
     if (elLobby) elLobby.classList.remove("show");
@@ -3365,14 +3352,33 @@
     var me = RC.racers[RC.me];
     if (!me || RC.invuln > 0) return;
     if (RC.shield > 0) { RC.shield = 0; RC.invuln = 0.9; Snd.pickup(); return; }
-    me.speed *= 0.30;
-    RC.invuln = 1.1;
+    me.speed *= 0.42;
+    RC.invuln = 1.2;
     RC.hitFlash = 0.5;
     Snd.over();
   }
 
+  /* the rival in front of you is a wall: you are put back behind it, not through it */
+  function rcBumpCars(dt) {
+    var me = RC.racers[RC.me];
+    if (!me || RC.invuln > 0 || me.fin) return;
+    for (var i = 0; i < RC.racers.length; i++) {
+      var r = RC.racers[i];
+      if (r === me || r.fin) continue;
+      var gap = r.d - me.d;
+      if (gap > -2.6 && gap < 3.4 && Math.abs(r.off - me.off) < 1.9) {
+        me.d = r.d - 3.6;
+        me.speed = Math.min(me.speed, r.speed * 0.82);
+        RC.invuln = 0.7; RC.hitFlash = 0.35;
+        Snd.over();
+        return;
+      }
+    }
+  }
+
   function rcUpdate(dt) {
     if (!RC.on) return;
+    var t = RC.track;
     if (RC.phase === "count") {
       if (RC.startAt) RC.cd = Math.max(0, (RC.startAt - Date.now()) / 1000);
       else if (NET.role !== "guest") RC.cd -= dt;
@@ -3394,116 +3400,89 @@
     if (RC.invuln > 0) RC.invuln -= dt;
     if (RC.hitFlash > 0) RC.hitFlash -= dt;
 
-    var t = RC.track;
     var me = RC.racers[RC.me];
-    var steerIn = clamp(RC.steer || (RC.keys.left ? -1 : 0) + (RC.keys.right ? 1 : 0), -1, 1);
-    var maxOff = t.w * 0.5 - t.w * 0.09;
+    var i, o, r;
+    var top = rcTopSpeed();
+    var steerIn = clamp(RC.steer || ((RC.keys.left ? -1 : 0) + (RC.keys.right ? 1 : 0)), -1, 1);
 
     if (!me.fin) {
-      var base = baseSpeed() * me.maxS * (1 + 0.045 * upgRank("engine")) * 1.3;
-      /* the car accelerates by itself; steering is the only job */
-      var target = base * (RC.boostT > 0 ? 1.38 : 1);
-      var rate = 2.2 * (1 + 0.10 * upgRank("turbo"));
+      var edge = t.halfW - 0.9;
+      var lat = (11 + 1.6 * upgRank("tyres")) * (1 + 0.05 * upgRank("susp"));
+      me.off = clamp(me.off + steerIn * lat * dt, -t.halfW - t.edge, t.halfW + t.edge);
+      var offRoad = Math.abs(me.off) > edge;
+      var target = top * (RC.boostT > 0 ? 1.30 : 1) * (offRoad ? 0.62 : 1);
+      var rate = 0.55 + 0.07 * upgRank("turbo");
       me.speed += (target - me.speed) * Math.min(1, dt * rate);
-      var lat = t.w * 1.5 * (1 + 0.07 * upgRank("tyres")) * clamp(me.speed / base, 0.4, 1.2);
-      me.off = clamp(me.off + steerIn * lat * dt, -maxOff, maxOff);
-      /* progress along the loop comes from speed, so the road drives itself */
-      var da = (me.speed * dt) / Math.max(60, t.perim / (Math.PI * 2));
-      me.a += da;
-      if (me.a >= Math.PI * 2) { me.a -= Math.PI * 2; me.lap++; }
-      if (me.lap >= RC.laps) { rcFinish(); return; }
+      if (offRoad) me.speed *= (1 - 0.35 * dt);
+      me.d += me.speed * dt;
+      if (me.d >= RC.raceDist) { rcFinish(); return; }
     } else {
-      me.speed *= 0.99;
+      me.speed *= 0.995;
+      me.d += me.speed * dt;
     }
-    var p = rcPos(me.a, me.off); me.x = p.x; me.y = p.y;
 
-    /* pickups and hazards sit at fixed points on the loop */
-    var i, o;
+    /* boost pads, canisters, shields */
     for (i = 0; i < RC.pads.length; i++) {
       o = RC.pads[i];
-      if (Math.abs(o.a - me.a) < 0.045 && Math.abs(o.off - me.off) < t.w * 0.16 && !me.fin) {
-        RC.boostT = Math.max(RC.boostT, 1.1);
-      }
-    }
-    for (i = 0; i < RC.orbs.length; i++) {
-      o = RC.orbs[i];
-      if (!o.got && Math.abs(o.a - me.a) < 0.05 && Math.abs(o.off - me.off) < t.w * 0.16 && !me.fin) { o.got = 1; RC.shield = 1; Snd.pickup(); }
+      if (Math.abs(o.d - me.d) < 3.5 && Math.abs(o.off - me.off) < 2.0 && !me.fin) RC.boostT = Math.max(RC.boostT, 1.2);
     }
     for (i = 0; i < RC.cans.length; i++) {
       o = RC.cans[i];
-      if (!o.got && Math.abs(o.a - me.a) < 0.05 && Math.abs(o.off - me.off) < t.w * 0.16 && !me.fin) { o.got = 1; RC.nitro = Math.min(2, RC.nitro + 1); Snd.pickup(); }
+      if (!o.got && Math.abs(o.d - me.d) < 3.5 && Math.abs(o.off - me.off) < 2.0 && !me.fin) { o.got = 1; RC.nitro = Math.min(2, RC.nitro + 1); Snd.pickup(); }
+    }
+    for (i = 0; i < RC.orbs.length; i++) {
+      o = RC.orbs[i];
+      if (!o.got && Math.abs(o.d - me.d) < 3.5 && Math.abs(o.off - me.off) < 2.0 && !me.fin) { o.got = 1; RC.shield = 1; Snd.pickup(); }
     }
     for (i = 0; i < RC.obs.length; i++) {
       o = RC.obs[i];
-      if (!me.fin && Math.abs(o.a - me.a) < 0.030 && Math.abs(o.off - me.off) < t.w * 0.13) { rcHit(); break; }
+      if (!me.fin && Math.abs(o.d - me.d) < 3.2 && Math.abs(o.off - me.off) < 2.1) { rcHit(); break; }
     }
+    rcBumpCars(dt);
 
-    /* rivals drive the loop on rails, drifting a lane now and then */
+    /* rivals: they drive the same road, hold a lane and step around what is in it */
     for (i = 0; i < RC.racers.length; i++) {
-      var r = RC.racers[i];
+      r = RC.racers[i];
       if (r.me) continue;
-      if (!r.bot && r.tx !== undefined) {
+      if (r.remote && r.td !== undefined) {
         var k2 = Math.min(1, dt * 9);
-        if (!isFinite(r.x) || !isFinite(r.y)) { r.x = r.tx; r.y = r.ty; }
-        r.x += (r.tx - r.x) * k2; r.y += (r.ty - r.y) * k2;
-        r.lap = r.tlap || 0; r.prog = r.tprog || 0;
+        if (!isFinite(r.d)) { r.d = r.td; }
+        if (!isFinite(r.off)) { r.off = r.toff; }
+        r.d += (r.td - r.d) * k2;
+        r.off += ((r.toff === undefined ? r.off : r.toff) - r.off) * k2;
+        r.fin = r.tfin || 0;
         continue;
       }
       if (!isFinite(r.off)) r.off = 0;
-      if (!isFinite(r.drift)) r.drift = 0;
-      var rs = baseSpeed() * r.maxS * (1 + 0.045 * upgRank("engine")) * 1.3 * (RC.boss ? 1.10 : 1) * (r.bot ? (0.97 + 0.05 * Math.sin(RC.t * 0.6 + i)) : 1);
-      r.speed += (rs - r.speed) * Math.min(1, dt * 1.4);
-      var rda = (r.speed * dt) / Math.max(60, t.perim / (Math.PI * 2));
-      r.a += rda;
-      if (r.a >= Math.PI * 2) { r.a -= Math.PI * 2; r.lap++; }
-      r.off = clamp(r.off + Math.sin(RC.t * 0.7 + r.drift) * t.w * 0.10 * dt, -maxOff, maxOff);
-      var rp = rcPos(r.a, r.off); r.x = rp.x; r.y = rp.y;
-      if (r.lap >= RC.laps && !r.fin) r.fin = RC.t;
-    }
-
-    /* no two rivals occupy the same patch of road: they slide apart, they do not merge */
-    var sepW = t.w * 0.135, sepA = 0.055;
-    for (i = 0; i < RC.racers.length; i++) {
-      var ra = RC.racers[i];
-      if (ra.me || ra.fin) continue;
-      if (!isFinite(ra.off)) ra.off = 0;
-      for (var jb = i + 1; jb < RC.racers.length; jb++) {
-        var rb = RC.racers[jb];
-        if (rb.me || rb.fin) continue;
-        if (!isFinite(rb.off)) rb.off = 0;
-        var da2 = rb.a - ra.a;
-        while (da2 > Math.PI) da2 -= 6.2832;
-        while (da2 < -Math.PI) da2 += 6.2832;
-        if (Math.abs(da2) >= sepA) continue;
-        var doff = rb.off - ra.off;
-        if (Math.abs(doff) >= sepW) continue;
-        var need = sepW - Math.abs(doff), dir2 = doff >= 0 ? 1 : -1;
-        ra.off = clamp(ra.off - dir2 * need * 0.5, -maxOff, maxOff);
-        rb.off = clamp(rb.off + dir2 * need * 0.5, -maxOff, maxOff);
-        /* only when both are already against the edge does the one behind wait */
-        if (Math.abs(rb.off - ra.off) < sepW * 0.9) {
-          var back2 = da2 >= 0 ? rb : ra;
-          back2.a -= 0.0015;
-          if (back2.a < 0) back2.a += 6.2832;
-        }
-        var pa2 = rcPos(ra.a, ra.off); ra.x = pa2.x; ra.y = pa2.y;
-        var pb2 = rcPos(rb.a, rb.off); rb.x = pb2.x; rb.y = pb2.y;
+      var rtop = top * (r.maxS || 1) * (RC.boss ? 1.06 : 1) * (0.985 + 0.03 * Math.sin(RC.t * 0.5 + (r.wob || 0)));
+      r.speed += (rtop - r.speed) * Math.min(1, dt * 0.5);
+      /* look ahead for an obstacle in this lane and step aside early */
+      var avoid = 0;
+      for (var j = 0; j < RC.obs.length; j++) {
+        var ob = RC.obs[j];
+        var dz = ob.d - r.d;
+        if (dz > 4 && dz < 46 && Math.abs(ob.off - r.off) < 2.4) { avoid = (ob.off > r.off ? -1 : 1); break; }
       }
+      var wobble = Math.sin(RC.t * 0.6 + (r.drift || 0)) * 1.1;
+      var want2 = clamp(r.off + (avoid * 9 + wobble) * dt, -t.halfW + 0.9, t.halfW - 0.9);
+      r.off += (want2 - r.off) * Math.min(1, dt * 2.2);
+      r.d += r.speed * dt;
+      if (r.d >= RC.raceDist && !r.fin) r.fin = RC.t;
     }
 
-    /* places by laps and angle */
+    /* places by distance run */
     var order = RC.racers.slice().sort(function (a, b) {
       if (a.fin && b.fin) return a.fin - b.fin;
       if (a.fin) return -1;
       if (b.fin) return 1;
-      return (b.lap * 6.2832 + b.a) - (a.lap * 6.2832 + a.a);
+      return b.d - a.d;
     });
     for (i = 0; i < order.length; i++) order[i].place = i + 1;
     for (i = 0; i < RC.racers.length; i++) {
       var q = RC.racers[i];
-      q.prog = (q.lap * 6.2832 + Math.max(0, q.a)) / (RC.laps * 6.2832);
-      if (q.prog > 1) q.prog = 1;
+      q.prog = clamp(q.d / RC.raceDist, 0, 1);
     }
+    RC.camOff = me.off * RCC.camSide;
     if (NET.role === "host") netPushState();
     else if (NET.role === "guest") netPushMe();
     rcHud();
@@ -3515,7 +3494,7 @@
     var a = document.getElementById("rlap"), b = document.getElementById("rpos");
     var c = document.getElementById("rspeed");
     if (a) a.textContent = "P" + me.place + "/" + RC.racers.length;
-    if (b) b.textContent = Math.round(me.speed / 6) + " KM/H";
+    if (b) b.textContent = Math.round(me.speed * 3.6) + " KM/H";
     if (c) c.textContent = (RC.nitro > 0 ? "NITRO " + RC.nitro : "NO NITRO") + (RC.shield ? " \u00b7 SHIELD" : "");
     var tEl = document.getElementById("rtime");
     if (tEl) {
@@ -3528,12 +3507,12 @@
   function rcFinish() {
     RC.phase = "done";
     var me = RC.racers[RC.me];
-    me.prog = 1;
+    me.fin = RC.t;
     var order = RC.racers.slice().sort(function (a, b) {
       if (a.fin && b.fin) return a.fin - b.fin;
       if (a.fin) return -1;
       if (b.fin) return 1;
-      return (b.lap * 6.2832 + b.a) - (a.lap * 6.2832 + a.a);
+      return b.d - a.d;
     });
     var place = 1;
     for (var i = 0; i < order.length; i++) if (order[i].me) place = i + 1;
@@ -3556,7 +3535,7 @@
         var r = order[j];
         var row = document.createElement("div");
         row.className = "rrow" + (r.me ? " me" : "");
-        row.innerHTML = '<b>' + (j + 1) + '</b><span>' + r.name + '</span><i>' + r.vname.toUpperCase() + '</i>';
+        row.innerHTML = '<b>' + (j + 1) + '</b><span>' + r.name + '</span><i>' + String(r.vname).toUpperCase() + '</i>';
         box.appendChild(row);
       }
     }
@@ -3573,295 +3552,286 @@
     if (place === 1) { Snd.best(); CG.happytime(); } else Snd.over();
   }
 
-  function rcDrawObstacle(o, x, y) {
-    var s = RC.track.w * 0.11;
+  function rcDrawObstacle(o, x, y, s) {
+    var w = Math.max(6, s * 1.9);
     ctx.save();
     ctx.translate(x, y);
-    /* a shadow so it sits on the tarmac instead of floating like a pickup */
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.beginPath(); ctx.ellipse(0, s * 0.26, s * 1.0, s * 0.46, 0, 0, 6.283); ctx.fill();
-
-    if (o.kind === "hammer") {
-      var sw = Math.sin(RC.t * 2.2 + o.ph) * 0.7;
-      ctx.rotate(sw);
-      ctx.fillStyle = "#6f7c96";
-      ctx.fillRect(-4, 0, 8, s * 1.5);
-      ctx.fillStyle = "#ff3b57";
-      ctx.fillRect(-s * 0.78, s * 1.28, s * 1.56, s * 0.86);
-      ctx.fillStyle = "#b81f38";
-      for (var hi = 0; hi < 4; hi++) ctx.fillRect(-s * 0.78 + hi * s * 0.42, s * 1.28, s * 0.16, s * 0.86);
-    } else if (o.kind === "roller") {
-      /* a spiked drum: the spikes are on the silhouette, so it reads as danger */
-      ctx.save();
-      ctx.rotate(RC.t * 2.2 + o.ph);
-      var n = 10;
-      for (var i = 0; i < n; i++) {
-        ctx.save(); ctx.rotate(i * 6.283 / n);
-        ctx.fillStyle = i % 2 ? "#e6edf9" : "#b9c6de";
+    if (o.kind === "roller") {
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.ellipse(0, w * 0.42, w * 0.62, w * 0.20, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#3d4657";
+      ctx.beginPath(); ctx.arc(0, 0, w * 0.52, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#c9d4e6";
+      for (var i = 0; i < 8; i++) {
+        var a = i / 8 * 6.283 + o.ph;
         ctx.beginPath();
-        ctx.moveTo(-s * 0.17, -s * 0.50);
-        ctx.lineTo(0, -s * 1.06);
-        ctx.lineTo(s * 0.17, -s * 0.50);
+        ctx.moveTo(Math.cos(a) * w * 0.46, Math.sin(a) * w * 0.46);
+        ctx.lineTo(Math.cos(a + 0.34) * w * 0.46, Math.sin(a + 0.34) * w * 0.46);
+        ctx.lineTo(Math.cos(a + 0.17) * w * 0.92, Math.sin(a + 0.17) * w * 0.92);
         ctx.closePath(); ctx.fill();
-        ctx.restore();
       }
-      ctx.fillStyle = "#333c53";
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.62, 0, 6.283); ctx.fill();
-      ctx.strokeStyle = "#8794b0"; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = "#ff3b57";
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.26, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#ff4d5e";
+      ctx.beginPath(); ctx.arc(0, 0, w * 0.22, 0, 6.283); ctx.fill();
+    } else if (o.kind === "hammer") {
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.ellipse(0, w * 0.42, w * 0.5, w * 0.16, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#6b7488";
+      ctx.fillRect(-w * 0.09, -w * 0.1, w * 0.18, w * 0.55);
+      ctx.save();
+      ctx.rotate(Math.sin(RC.t * 2.2 + o.ph) * 0.5);
+      ctx.fillStyle = "#c8324a";
+      ctx.fillRect(-w * 0.5, -w * 0.62, w, w * 0.5);
+      ctx.fillStyle = "#ff8a9a";
+      ctx.fillRect(-w * 0.5, -w * 0.62, w, w * 0.12);
       ctx.restore();
     } else if (o.kind === "crate") {
-      ctx.fillStyle = "#7d4d24";
-      ctx.fillRect(-s * 0.72, -s * 0.72, s * 1.44, s * 1.44);
-      ctx.strokeStyle = "#c98f4a"; ctx.lineWidth = 4;
-      ctx.strokeRect(-s * 0.72, -s * 0.72, s * 1.44, s * 1.44);
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.72, -s * 0.72); ctx.lineTo(s * 0.72, s * 0.72);
-      ctx.moveTo(s * 0.72, -s * 0.72); ctx.lineTo(-s * 0.72, s * 0.72);
-      ctx.stroke();
-    } else if (o.kind === "barrel") {
-      ctx.fillStyle = "#c8321c";
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.64, 0, 6.283); ctx.fill();
-      ctx.strokeStyle = "#6f1a10"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.64, 0, 6.283); ctx.stroke();
-      ctx.fillStyle = "rgba(0,0,0,0.38)";
-      ctx.fillRect(-s * 0.64, -s * 0.15, s * 1.28, s * 0.30);
-      ctx.fillStyle = "#e6edf9";
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.20, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.ellipse(0, w * 0.44, w * 0.55, w * 0.18, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#8a5a2b";
+      ctx.fillRect(-w * 0.5, -w * 0.5, w, w);
+      ctx.strokeStyle = "#c98b45";
+      ctx.lineWidth = Math.max(2, w * 0.10);
+      ctx.strokeRect(-w * 0.5, -w * 0.5, w, w);
+      ctx.beginPath(); ctx.moveTo(-w * 0.5, -w * 0.5); ctx.lineTo(w * 0.5, w * 0.5);
+      ctx.moveTo(w * 0.5, -w * 0.5); ctx.lineTo(-w * 0.5, w * 0.5); ctx.stroke();
     } else {
-      /* a spinning fan inside a tube */
-      ctx.fillStyle = "rgba(8,14,26,0.75)";
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.98, 0, 6.283); ctx.fill();
-      ctx.strokeStyle = "#5d6b88"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.98, 0, 6.283); ctx.stroke();
-      ctx.save();
-      ctx.rotate(RC.t * 5 + o.ph);
-      ctx.fillStyle = "#9fe8ff";
-      for (var k = 0; k < 4; k++) {
-        ctx.save(); ctx.rotate(k * Math.PI / 2);
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 0.4, -s * 0.3, 0, -s * 0.85); ctx.quadraticCurveTo(-s * 0.25, -s * 0.3, 0, 0); ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.ellipse(0, w * 0.44, w * 0.5, w * 0.16, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#e08a2a";
+      ctx.beginPath(); ctx.ellipse(0, 0, w * 0.44, w * 0.5, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#2b2118";
+      ctx.fillRect(-w * 0.44, -w * 0.14, w * 0.88, w * 0.12);
     }
     ctx.restore();
   }
 
   function rcDraw() {
-    var t = RC.track;
-    if (!t) return;
+    if (!RC.track) return;
     var me = RC.racers[RC.me];
     if (!me) return;
-    var h = rcTan(me.a);
-    var zoom = clamp(((G.W > G.H ? 0.46 : 0.70) * G.W) / t.w, 1.0, 2.4);
-    zoom *= clamp(1.08 - (me.speed / (baseSpeed() * 1.8)) * 0.14, 0.9, 1.08);
+    var t = RC.track;
+    var hz = G.H * (G.W > G.H ? RCC.horizon : 0.30);
+    var unit = rcUnit();
+    var i, k, o, r, p, s;
 
-    ctx.fillStyle = "#05070f";
-    ctx.fillRect(0, 0, G.W, G.H);
+    var sky = ctx.createLinearGradient(0, 0, 0, hz);
+    sky.addColorStop(0, "#04060d");
+    sky.addColorStop(0.65, "#0a1122");
+    sky.addColorStop(1, "#16213d");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, G.W, hz + 2);
 
-    ctx.save();
-    ctx.translate(G.W / 2, G.H * 0.72);
-    ctx.rotate(-h - Math.PI / 2);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-me.x, -me.y);
-
-    /* the city: a neon grid floor with blocks either side of the circuit */
-    var i, p, a, k;
-    var gstep = t.w * 1.15, gx, gy;
-    ctx.strokeStyle = "rgba(70,120,220,0.16)";
-    ctx.lineWidth = 2;
-    var vx0 = Math.floor((me.x - G.W * 2) / gstep) * gstep, vx1 = me.x + G.W * 2;
-    var vy0 = Math.floor((me.y - G.H * 2) / gstep) * gstep, vy1 = me.y + G.H * 2;
-    ctx.beginPath();
-    for (gx = vx0; gx < vx1; gx += gstep) { ctx.moveTo(gx, vy0); ctx.lineTo(gx, vy1); }
-    for (gy = vy0; gy < vy1; gy += gstep) { ctx.moveTo(vx0, gy); ctx.lineTo(vx1, gy); }
-    ctx.stroke();
-
-    for (i = 0; i < 96; i++) {
-      a = (i / 96) * Math.PI * 2;
-      var rad = 1.10 + ((i * 37) % 13) / 20;
-      p = { x: t.cx + t.rx * rad * Math.cos(a + RC.seed), y: t.cy + t.ry * rad * Math.sin(a + RC.seed) };
-      var bw = t.w * (0.34 + ((i * 13) % 7) / 12), bh = t.w * (0.40 + ((i * 7) % 9) / 10);
-      var neon = i % 2 === 0;
-      ctx.fillStyle = neon ? "rgba(22,38,74,0.95)" : "rgba(30,16,48,0.95)";
-      ctx.fillRect(p.x - bw / 2, p.y - bh / 2, bw, bh);
-      ctx.strokeStyle = neon ? "rgba(80,230,255,0.75)" : "rgba(255,90,200,0.7)";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(p.x - bw / 2, p.y - bh / 2, bw, bh);
-      ctx.fillStyle = neon ? "rgba(120,240,255,0.22)" : "rgba(255,140,220,0.20)";
-      ctx.fillRect(p.x - bw / 2 + 6, p.y - bh / 2 + 6, bw - 12, bh * 0.22);
+    /* the city on the horizon */
+    var seed = RC.seed || 1;
+    for (i = 0; i < 46; i++) {
+      var bx = ((i * 97 + Math.floor(seed * 13)) % 100) / 100 * G.W;
+      var bh = (12 + ((i * 37) % 11) * 4) * (G.H / 700);
+      var bw = (10 + ((i * 17) % 9) * 4) * (G.W / 1400);
+      ctx.fillStyle = "rgba(14,22,42,0.95)";
+      ctx.fillRect(bx, hz - bh, bw, bh);
+      ctx.fillStyle = i % 3 === 0 ? "rgba(90,220,255,0.55)" : "rgba(255,120,200,0.35)";
+      for (k = 0; k < 4; k++) if ((i + k) % 3 !== 0) ctx.fillRect(bx + bw * 0.2, hz - bh + 4 + k * (bh / 5), bw * 0.6, 2);
     }
 
-    /* the road: a band swept along the loop */
-    var a0 = me.a - 1.1, a1 = me.a + 1.5, steps = 100;
-    function band(off, col, lw) {
+    /* the road, strip by strip from the horizon to the bumper */
+    var N = 64, zf, zn, pf, pn, wf, wn, wd, band;
+    for (i = 0; i < N; i++) {
+      zf = RCC.far * Math.pow(RCC.near / RCC.far, i / N);
+      zn = RCC.far * Math.pow(RCC.near / RCC.far, (i + 1) / N);
+      pf = rcProj(zf, 0); pn = rcProj(zn, 0);
+      wf = rcProj(zf, t.halfW).x - pf.x; wn = rcProj(zn, t.halfW).x - pn.x;
+      wd = me.d + (zf + zn) / 2;
+      band = Math.floor(wd / 7) % 2;
+      ctx.fillStyle = band ? "#0a1712" : "#0c1c16";
+      ctx.fillRect(0, pf.y, G.W, Math.max(1, pn.y - pf.y + 1));
       ctx.beginPath();
-      for (var s2 = 0; s2 <= steps; s2++) {
-        var aa = a0 + (a1 - a0) * s2 / steps;
-        var pp = rcPos(aa, off);
-        if (s2 === 0) ctx.moveTo(pp.x, pp.y); else ctx.lineTo(pp.x, pp.y);
-      }
-      if (col) { ctx.strokeStyle = col; ctx.lineWidth = lw || 3; ctx.stroke(); }
-    }
-    ctx.beginPath();
-    for (i = 0; i <= steps; i++) { var q1 = rcPos(a0 + (a1 - a0) * i / steps, t.w / 2); if (i === 0) ctx.moveTo(q1.x, q1.y); else ctx.lineTo(q1.x, q1.y); }
-    for (i = steps; i >= 0; i--) { var q2 = rcPos(a0 + (a1 - a0) * i / steps, -t.w / 2); ctx.lineTo(q2.x, q2.y); }
-    ctx.closePath();
-    ctx.fillStyle = "#131a2e";
-    ctx.fill();
-
-    /* neon kerbs and lane lines */
-    band(t.w / 2, "rgba(80,230,255,0.95)", 5);
-    band(-t.w / 2, "rgba(255,90,200,0.95)", 5);
-    ctx.setLineDash([26, 26]);
-    band(t.w / 4, "rgba(220,235,255,0.28)", 3);
-    band(0, "rgba(220,235,255,0.22)", 3);
-    band(-t.w / 4, "rgba(220,235,255,0.28)", 3);
-    ctx.setLineDash([]);
-
-    /* start and finish line */
-    var h0 = rcTan(0);
-    for (i = 0; i < 8; i++) {
-      for (var row2 = 0; row2 < 2; row2++) {
-        var sq = rcPos(0, -t.w / 2 + t.w * (i + 0.5) / 8);
-        ctx.fillStyle = ((i + row2) % 2 === 0) ? "#eaf2ff" : "#1a2334";
-        ctx.save();
-        ctx.translate(sq.x, sq.y);
-        ctx.rotate(h0 + Math.PI / 2);
-        ctx.fillRect(-t.w / 16, row2 * 16 - 16, t.w / 8, 16);
-        ctx.restore();
+      ctx.moveTo(pf.x - wf, pf.y); ctx.lineTo(pf.x + wf, pf.y);
+      ctx.lineTo(pn.x + wn, pn.y); ctx.lineTo(pn.x - wn, pn.y);
+      ctx.closePath();
+      ctx.fillStyle = band ? "#1b2234" : "#1f2740";
+      ctx.fill();
+      /* rumble strips */
+      var rw1 = Math.max(1, wf * 0.05), rw2 = Math.max(1, wn * 0.05);
+      ctx.fillStyle = band ? "#eaf2ff" : "#c8324a";
+      ctx.beginPath(); ctx.moveTo(pf.x - wf, pf.y); ctx.lineTo(pf.x - wf + rw1, pf.y);
+      ctx.lineTo(pn.x - wn + rw2, pn.y); ctx.lineTo(pn.x - wn, pn.y); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(pf.x + wf, pf.y); ctx.lineTo(pf.x + wf - rw1, pf.y);
+      ctx.lineTo(pn.x + wn - rw2, pn.y); ctx.lineTo(pn.x + wn, pn.y); ctx.closePath(); ctx.fill();
+      /* lane dashes */
+      if (band) {
+        ctx.fillStyle = "rgba(232,242,255,0.8)";
+        for (k = 1; k < t.lanes; k++) {
+          var lo = -t.halfW + t.laneW * k;
+          ctx.beginPath();
+          ctx.moveTo(rcProj(zf, lo - 0.13).x, pf.y);
+          ctx.lineTo(rcProj(zf, lo + 0.13).x, pf.y);
+          ctx.lineTo(rcProj(zn, lo + 0.13).x, pn.y);
+          ctx.lineTo(rcProj(zn, lo - 0.13).x, pn.y);
+          ctx.closePath(); ctx.fill();
+        }
       }
     }
 
-    /* boost pads: green chevrons */
+    /* roadside poles, one every 45 m, both sides */
+    var poleGap = 45;
+    var pd0 = Math.ceil((me.d + RCC.near) / poleGap) * poleGap;
+    for (i = 0; i < 7; i++) {
+      var pd = pd0 + i * poleGap;
+      var pz = pd - me.d;
+      if (pz < RCC.near * 0.9 || pz > RCC.far) continue;
+      for (k = -1; k <= 1; k += 2) {
+        var gp = rcProj(pz, k * (t.halfW + 2.4));
+        var ph = 7.5 * unit * gp.k;
+        ctx.strokeStyle = "rgba(120,150,190,0.75)";
+        ctx.lineWidth = Math.max(1, 0.16 * unit * gp.k);
+        ctx.beginPath(); ctx.moveTo(gp.x, gp.y); ctx.lineTo(gp.x, gp.y - ph); ctx.stroke();
+        ctx.fillStyle = "rgba(255,220,150,0.85)";
+        ctx.beginPath(); ctx.ellipse(gp.x, gp.y - ph, Math.max(1.5, 0.5 * unit * gp.k), Math.max(1, 0.28 * unit * gp.k), 0, 0, 6.283); ctx.fill();
+      }
+    }
+
+    /* everything on the road, painted far to near */
+    var items = [];
+    for (i = 0; i < RC.racers.length; i++) {
+      r = RC.racers[i];
+      if (r.me) continue;
+      var zr = r.d - me.d + RCC.near;
+      if (zr > 1.0 && zr < RCC.far) items.push({ z: zr, kind: "car", r: r });
+    }
+    for (i = 0; i < RC.obs.length; i++) {
+      o = RC.obs[i];
+      var zo = o.d - me.d + RCC.near;
+      if (zo > 1.0 && zo < RCC.far) items.push({ z: zo, kind: "obs", o: o });
+    }
     for (i = 0; i < RC.pads.length; i++) {
-      p = rcPos(RC.pads[i].a, RC.pads[i].off);
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(rcTan(RC.pads[i].a) + Math.PI / 2);
-      ctx.fillStyle = "rgba(60,255,140,0.85)";
-      for (k = 0; k < 3; k++) {
-        ctx.beginPath();
-        ctx.moveTo(-t.w * 0.09, -18 + k * 16);
-        ctx.lineTo(0, -30 + k * 16);
-        ctx.lineTo(t.w * 0.09, -18 + k * 16);
-        ctx.lineTo(t.w * 0.09, -10 + k * 16);
-        ctx.lineTo(0, -22 + k * 16);
-        ctx.lineTo(-t.w * 0.09, -10 + k * 16);
-        ctx.closePath(); ctx.fill();
-      }
-      ctx.restore();
+      o = RC.pads[i];
+      var zp = o.d - me.d + RCC.near;
+      if (zp > 1.0 && zp < RCC.far) items.push({ z: zp, kind: "pad", o: o });
     }
-
-    /* nitro canisters and shield orbs */
     for (i = 0; i < RC.cans.length; i++) {
-      if (RC.cans[i].got) continue;
-      p = rcPos(RC.cans[i].a, RC.cans[i].off);
-      ctx.fillStyle = "#ffd24a";
-      ctx.beginPath(); ctx.arc(p.x, p.y, t.w * 0.042, 0, 6.283); ctx.fill();
-      ctx.fillStyle = "#7a5a00";
-      ctx.fillRect(p.x - t.w * 0.012, p.y - t.w * 0.03, t.w * 0.024, t.w * 0.06);
+      o = RC.cans[i];
+      if (o.got) continue;
+      var zc = o.d - me.d + RCC.near;
+      if (zc > 1.0 && zc < RCC.far) items.push({ z: zc, kind: "can", o: o });
     }
     for (i = 0; i < RC.orbs.length; i++) {
-      if (RC.orbs[i].got) continue;
-      p = rcPos(RC.orbs[i].a, RC.orbs[i].off);
-      ctx.fillStyle = "rgba(90,200,255,0.9)";
-      ctx.beginPath(); ctx.arc(p.x, p.y, t.w * 0.045, 0, 6.283); ctx.fill();
-      ctx.fillStyle = "rgba(220,245,255,0.85)";
-      ctx.beginPath(); ctx.arc(p.x - t.w * 0.015, p.y - t.w * 0.02, t.w * 0.022, 0, 6.283); ctx.fill();
+      o = RC.orbs[i];
+      if (o.got) continue;
+      var zb = o.d - me.d + RCC.near;
+      if (zb > 1.0 && zb < RCC.far) items.push({ z: zb, kind: "orb", o: o });
     }
+    items.sort(function (a, b) { return b.z - a.z; });
 
-    /* obstacles */
-    for (i = 0; i < RC.obs.length; i++) {
-      var oo = RC.obs[i];
-      if (Math.abs(oo.a - me.a) > 1.2) continue;
-      p = rcPos(oo.a, oo.off);
-      rcDrawObstacle(oo, p.x, p.y);
-    }
-
-    /* the field */
-    var cw = t.w * 0.13, ch = cw * 1.9;
-    for (var pass = 0; pass < 2; pass++) for (i = 0; i < RC.racers.length; i++) {
-      var r = RC.racers[i];
-      if ((pass === 0) === !!r.me) continue;   /* the player's car is drawn last, on top */
-      ctx.save();
-      ctx.translate(r.x, r.y);
-      ctx.rotate(rcTan(r.a) + Math.PI / 2);
-      if (r.bike) drawBike(cw * 0.8, ch, vehById(r.veh) || vehicle(), { a: r.colA, b: r.colB });
-      else drawCarBody(0, 0, cw, ch, r.colA, r.colB, { player: !!r.me });
-      if (r.me) {
-        drawChar(cw, ch, currentChar(), "car");
-        if (RC.invuln > 0) {
-          ctx.globalAlpha = 0.20 + 0.42 * Math.abs(Math.sin(RC.t * 15));
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath(); ctx.ellipse(0, 0, cw * 0.92, ch * 0.66, 0, 0, 6.283); ctx.fill();
-          ctx.globalAlpha = 1;
+    for (i = 0; i < items.length; i++) {
+      var it = items[i];
+      p = rcProj(it.z, it.o ? it.o.off : it.r.off);
+      s = unit * p.k;
+      if (it.kind === "car") {
+        r = it.r;
+        var cw = Math.max(6, 2.05 * s), chh = cw * 1.30;
+        ctx.save();
+        ctx.translate(p.x, p.y - chh * 0.42);
+        ctx.fillStyle = "rgba(0,0,0,0.34)";
+        ctx.beginPath(); ctx.ellipse(0, chh * 0.36, cw * 0.62, cw * 0.20, 0, 0, 6.283); ctx.fill();
+        if (r.bike) drawBike(cw * 0.82, chh, vehById(r.veh) || vehicle(), { a: r.colA, b: r.colB });
+        else drawCarBody(0, 0, cw, chh, r.colA, r.colB, { player: false });
+        ctx.restore();
+      } else if (it.kind === "obs") {
+        rcDrawObstacle(it.o, p.x, p.y - Math.max(2, 0.5 * s), s * 0.95);
+      } else if (it.kind === "pad") {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.fillStyle = "rgba(60,255,140,0.85)";
+        var pw = Math.max(4, 1.7 * s);
+        for (k = 0; k < 3; k++) {
+          var yy = -k * pw * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(-pw, yy); ctx.lineTo(0, yy - pw * 0.6); ctx.lineTo(pw, yy);
+          ctx.lineTo(pw, yy + pw * 0.28); ctx.lineTo(0, yy - pw * 0.32); ctx.lineTo(-pw, yy + pw * 0.28);
+          ctx.closePath(); ctx.fill();
         }
-        if (RC.shield > 0) {
-          ctx.strokeStyle = "rgba(90,200,255,0.85)";
-          ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.arc(0, 0, cw * 1.25, 0, 6.283); ctx.stroke();
-        }
+        ctx.restore();
+      } else if (it.kind === "can") {
+        var cwid = Math.max(3, 0.7 * s);
+        ctx.fillStyle = "#ffd24a";
+        ctx.fillRect(p.x - cwid * 0.5, p.y - cwid * 1.7, cwid, cwid * 1.7);
+        ctx.fillStyle = "#7a5a00";
+        ctx.fillRect(p.x - cwid * 0.2, p.y - cwid * 1.5, cwid * 0.4, cwid * 1.1);
+      } else {
+        var ow = Math.max(3, 0.8 * s);
+        ctx.fillStyle = "rgba(90,200,255,0.92)";
+        ctx.beginPath(); ctx.arc(p.x, p.y - ow * 1.2, ow, 0, 6.283); ctx.fill();
+        ctx.fillStyle = "rgba(235,250,255,0.9)";
+        ctx.beginPath(); ctx.arc(p.x - ow * 0.3, p.y - ow * 1.5, ow * 0.42, 0, 6.283); ctx.fill();
       }
-      ctx.restore();
     }
 
-    /* boost flames behind the player */
+    /* the player's car, low and close in front of the camera */
+    var pl = rcProj(RCC.near * 0.82, me.off);
+    var pcw = Math.min(G.W * 0.14, 2.3 * unit), pch = pcw * 1.30;
+    ctx.save();
+    ctx.translate(G.W / 2 + (pl.x - G.W / 2) * 0.55, G.H - pch * 0.62);
+    ctx.rotate(clamp((me.off - RC.camOff) * 0.012 + RC.steer * 0.05, -0.12, 0.12));
+    ctx.fillStyle = "rgba(0,0,0,0.42)";
+    ctx.beginPath(); ctx.ellipse(0, pch * 0.42, pcw * 0.62, pcw * 0.20, 0, 0, 6.283); ctx.fill();
+    if (me.bike) drawBike(pcw * 0.82, pch, vehById(me.veh) || vehicle(), { a: me.colA, b: me.colB });
+    else drawCarBody(0, 0, pcw, pch, me.colA, me.colB, { player: true });
+    if (RC.invuln > 0) {
+      ctx.globalAlpha = 0.18 + 0.42 * Math.abs(Math.sin(RC.t * 15));
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.ellipse(0, 0, pcw * 0.55, pch * 0.52, 0, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (RC.shield > 0) {
+      ctx.strokeStyle = "rgba(90,200,255,0.8)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, pcw * 0.78, pch * 0.70, 0, 0, 6.283); ctx.stroke();
+    }
     if (RC.boostT > 0) {
-      ctx.save();
-      ctx.translate(me.x, me.y);
-      ctx.rotate(rcTan(me.a) + Math.PI / 2);
-      ctx.fillStyle = "rgba(120,255,190,0.75)";
-      ctx.beginPath();
-      ctx.moveTo(-cw * 0.3, ch * 0.5); ctx.lineTo(cw * 0.3, ch * 0.5);
-      ctx.lineTo(0, ch * (0.5 + 0.5 + rnd() * 0.3));
-      ctx.closePath(); ctx.fill();
-      ctx.restore();
+      ctx.fillStyle = "rgba(120,255,190,0.7)";
+      for (k = -1; k <= 1; k += 2) {
+        ctx.beginPath();
+        ctx.moveTo(k * pcw * 0.22, pch * 0.42);
+        ctx.lineTo(k * pcw * 0.34, pch * 0.42);
+        ctx.lineTo(k * pcw * 0.28, pch * (0.42 + 0.5 + rnd() * 0.3));
+        ctx.closePath(); ctx.fill();
+      }
     }
     ctx.restore();
 
-    /* speed streaks */
-    var sp = clamp(me.speed / (baseSpeed() * 1.5), 0, 1);
-    if (sp > 0.35) {
+    /* speed lines out of the vanishing point */
+    var sp = clamp(me.speed / Math.max(1, rcTopSpeed()), 0, 1.4);
+    if (sp > 0.45) {
       ctx.save();
-      ctx.globalAlpha = clamp((sp - 0.35) * 0.5, 0, 0.28);
-      ctx.strokeStyle = "#bfeaff"; ctx.lineWidth = 2;
-      var ox = G.W / 2, oy = G.H * 0.72, rr = Math.min(G.W, G.H);
-      for (i = 0; i < 14; i++) {
-        var ang = -Math.PI / 2 + ((i / 13) * 2 - 1) * 1.2;
-        if (Math.abs(ang + Math.PI / 2) < 0.5) continue;
-        var r0 = rr * (0.40 + ((i * 23) % 10) / 55);
+      ctx.globalAlpha = clamp((sp - 0.45) * 0.35, 0, 0.32);
+      ctx.strokeStyle = "#bfeaff";
+      ctx.lineWidth = 2;
+      for (i = 0; i < 26; i++) {
+        var ang = (i / 26) * 6.283 + (RC.t * 0.6);
+        var r0 = G.H * 0.16, r1 = G.H * (0.34 + 0.22 * rnd());
         ctx.beginPath();
-        ctx.moveTo(ox + Math.cos(ang) * r0, oy + Math.sin(ang) * r0);
-        ctx.lineTo(ox + Math.cos(ang) * (r0 + rr * 0.07), oy + Math.sin(ang) * (r0 + rr * 0.07));
+        ctx.moveTo(G.W / 2 + Math.cos(ang) * r0, hz + Math.sin(ang) * r0 * 0.6);
+        ctx.lineTo(G.W / 2 + Math.cos(ang) * r1, hz + Math.sin(ang) * r1 * 0.6);
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    /* progress bar to the finish */
-    var bx = G.W * 0.10, bw2 = G.W * 0.80, by = G.H * 0.075, bh2 = Math.max(7, G.H * 0.012);
-    ctx.save();
-    ctx.fillStyle = "rgba(8,13,24,0.75)";
-    roundRect(bx, by, bw2, bh2, bh2 / 2); ctx.fill();
-    ctx.fillStyle = "rgba(80,230,255,0.85)";
-    roundRect(bx, by, Math.max(bh2, bw2 * clamp(me.prog, 0, 1)), bh2, bh2 / 2); ctx.fill();
+    /* the race bar, under the pills */
+    var bx0 = G.W * 0.10, bx1 = G.W * 0.90, by = Math.max(30, hz * 0.30);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(bx0, by, bx1 - bx0, 6);
+    ctx.fillStyle = "rgba(80,230,255,0.95)";
+    ctx.fillRect(bx0, by, (bx1 - bx0) * clamp(me.prog, 0, 1), 6);
     ctx.fillStyle = "#eaf2ff";
-    var mx = bx + bw2 * clamp(me.prog, 0, 1);
-    ctx.beginPath(); ctx.arc(mx, by + bh2 / 2, bh2 * 0.85, 0, 6.283); ctx.fill();
-    ctx.restore();
+    ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * clamp(me.prog, 0, 1), by + 3, 6, 0, 6.283); ctx.fill();
 
     if (RC.hitFlash > 0) {
-      ctx.fillStyle = "rgba(255,60,80," + (RC.hitFlash * 0.5) + ")";
+      ctx.fillStyle = "rgba(255,60,80," + (0.32 * RC.hitFlash) + ")";
       ctx.fillRect(0, 0, G.W, G.H);
     }
   }
 
-  /* --------------------------------------------------------- race networking
-     Transport: MQTT over WebSocket on a free public broker (no account, no
-     server, no cost). One topic pair per room: /up for guest -> host,
-     /down for host -> guests. No peer-to-peer, so no STUN/TURN and no UDP. */
   var NET = { client: null, role: "", code: "", ready: false, guests: [], sendT: 0, onMsg: null, players: 1, topics: [] };
   var MQTT_CDN = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
   var BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
@@ -3981,8 +3951,14 @@
       for (var j = 0; j < lst4.length; j++) {
         var r = lst4[j];
         if (r.netId === d.from) {
-          r.tx = d.x; r.ty = d.y; r.ta = d.a;
-          r.lap = d.lap || 0; r.prog = d.prog || 0; r.fin = d.fin || 0;
+          if (G.mode === "rcrace") {
+            r.td = d.d; r.toff = d.off; r.tfin = d.fin || 0;
+            if (!isFinite(r.d)) { r.d = d.d; }
+            if (!isFinite(r.off)) { r.off = d.off; }
+          } else {
+            r.tx = d.x; r.ty = d.y; r.ta = d.a;
+            r.lap = d.lap || 0; r.prog = d.prog || 0; r.fin = d.fin || 0;
+          }
         }
       }
     } else if (d.t === "bye") {
@@ -4034,15 +4010,22 @@
       if (typeof d.t2 === "number") lr.t = Math.max(lr.t, d.t2);
       var arr = d.r || [];
       var lst3 = netList();
+      var circuit2 = (G.mode === "rcrace");
       for (var i = 0; i < arr.length; i++) {
         var s2 = arr[i];
         for (var j = 0; j < lst3.length; j++) {
           var r = lst3[j];
           if (r.netId === s2.id) {
-            r.tx = s2.x; r.ty = s2.y; r.ta = s2.a;
-            r.lap = s2.lap; r.prog = s2.prog; r.fin = s2.fin;
-            r.tlap = s2.lap; r.tprog = s2.prog;
-            if (r.x === 0 && r.y === 0) { r.x = s2.x; r.y = s2.y; }
+            if (circuit2) {
+              r.td = s2.d; r.toff = s2.off; r.tfin = s2.fin || 0;
+              if (!isFinite(r.d)) { r.d = s2.d; }
+              if (!isFinite(r.off)) { r.off = s2.off; }
+            } else {
+              r.tx = s2.x; r.ty = s2.y; r.ta = s2.a;
+              r.lap = s2.lap; r.prog = s2.prog; r.fin = s2.fin;
+              r.tlap = s2.lap; r.tprog = s2.prog;
+              if (r.x === 0 && r.y === 0) { r.x = s2.x; r.y = s2.y; }
+            }
           }
         }
       }
@@ -4056,9 +4039,12 @@
     NET.sendT = now;
     var out = [];
     var lst = netList();
+    var circuit = (G.mode === "rcrace");
     for (var i = 0; i < lst.length; i++) {
       var r = lst[i];
-      if (r.netId && r.tx !== undefined) {
+      if (circuit) {
+        out.push({ id: r.netId || r.id, d: r.d, off: r.off, s: r.speed, fin: r.fin || 0 });
+      } else if (r.netId && r.tx !== undefined) {
         out.push({ id: r.netId, x: r.tx, y: r.ty, a: r.ta, lap: r.lap, prog: r.prog, fin: r.fin });
       } else {
         out.push({ id: r.id, x: r.x, y: r.y, a: r.a, lap: r.lap, prog: r.prog, fin: r.fin });
@@ -4076,7 +4062,8 @@
     var lst2 = netList();
     var me = lst2[G.mode === "rcrace" ? RC.me : RACE.me];
     if (!me) return;
-    netPub(TOPIC + NET.code + "/up", { t: "me", x: me.x, y: me.y, a: me.a, lap: me.lap, prog: me.prog, fin: me.fin });
+    if (G.mode === "rcrace") netPub(TOPIC + NET.code + "/up", { t: "me", d: me.d, off: me.off, s: me.speed, fin: me.fin || 0 });
+    else netPub(TOPIC + NET.code + "/up", { t: "me", x: me.x, y: me.y, a: me.a, lap: me.lap, prog: me.prog, fin: me.fin });
   }
 
   /* ---- quick join: whoever says hi in the same 2.6s window races together,
