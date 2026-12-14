@@ -6978,7 +6978,7 @@ window.GLTFLoader = GLTFLoader;
       tfoot.position.y = 0.08; g.add(tfoot);
       var tstrip = new T.Mesh(new T.BoxGeometry(1.52, 0.06, 0.82), new T.MeshBasicMaterial({ color: LKt.right }));
       tstrip.position.y = 0.18; g.add(tstrip);
-      g.add(roadGlow(LKt.left, 1.5, 0.15));
+      g.add(roadGlow(LKt.left, 1.9, 0.26));
       var tpost = new T.Mesh(new T.BoxGeometry(0.2, 1.15, 0.2), new T.MeshLambertMaterial({ color: 0x1b2233 }));
       tpost.position.y = 0.66; g.add(tpost);
       var hub = new T.Mesh(new T.CylinderGeometry(0.26, 0.26, 0.42, 10), new T.MeshLambertMaterial({ color: 0x1b2233 }));
@@ -6993,11 +6993,19 @@ window.GLTFLoader = GLTFLoader;
         spin.add(hold);
       }
       g.add(spin); g.userData.spin = spin;
+      [-1, 1].forEach(function (sg) {
+        var tp = new T.Mesh(new T.BoxGeometry(0.08, 1.72, 0.08), new T.MeshLambertMaterial({ color: 0x1b2233 }));
+        tp.position.set(sg * 0.95, 0.86, 0); g.add(tp);
+        var tc = new T.Mesh(new T.BoxGeometry(0.12, 0.12, 0.12), new T.MeshBasicMaterial({ color: LKt.right }));
+        tc.position.set(sg * 0.95, 1.76, 0); g.add(tc);
+      });
+      var tbar = new T.Mesh(new T.BoxGeometry(1.98, 0.09, 0.09), new T.MeshBasicMaterial({ color: LKt.left }));
+      tbar.position.y = 1.72; g.add(tbar);
     } else {
       var LKs = look();
       var base = new T.Mesh(new T.BoxGeometry(2.5, 0.18, 1.2), new T.MeshLambertMaterial({ color: 0x141a2a }));
       base.position.y = 0.09; g.add(base);
-      g.add(roadGlow(LKs.right, 1.7, 0.15));
+      g.add(roadGlow(LKs.right, 1.9, 0.26));
       var srim = new T.Mesh(new T.BoxGeometry(2.52, 0.06, 1.22), new T.MeshBasicMaterial({ color: LKs.right }));
       srim.position.y = 0.2; g.add(srim);
       var sp = new T.Group();
@@ -7008,6 +7016,12 @@ window.GLTFLoader = GLTFLoader;
         ctip.position.set(-0.96 + s * 0.48, 1.3, 0); sp.add(ctip);
       }
       g.add(sp); g.userData.spikes = sp;
+      [-1, 1].forEach(function (sg) {
+        var xp = new T.Mesh(new T.BoxGeometry(0.08, 1.5, 0.08), new T.MeshLambertMaterial({ color: 0x1b2233 }));
+        xp.position.set(sg * 1.18, 0.75, 0); g.add(xp);
+      });
+      var xbar = new T.Mesh(new T.BoxGeometry(2.44, 0.09, 0.09), new T.MeshBasicMaterial({ color: LKs.left }));
+      xbar.position.y = 1.5; g.add(xbar);
     }
     return g;
   }
