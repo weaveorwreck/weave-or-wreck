@@ -7839,7 +7839,7 @@ window.GLTFLoader = GLTFLoader;
 
   /* ------------------------------------------------------------------ state */
   var VEHICLES = [
-    { id: "hatch",   name: "Street Hatch", type: "car",  price: 0,    lvl: 1, a: "#4deaff", b: "#0a6d8a", wf: 0.60, speed: 1.00, steer: 1.00, hit: 0.74 },
+    { id: "hatch",   name: "Street Coupe", type: "car",  price: 0,    lvl: 1, a: "#4deaff", b: "#0a6d8a", wf: 0.60, speed: 1.00, steer: 1.00, hit: 0.74 },
     { id: "scoot",   name: "Starter Bike", type: "bike", price: 0,    lvl: 1, a: "#9fb4d8", b: "#33415e", wf: 0.42, speed: 1.04, steer: 1.22, hit: 0.96 },
     { id: "courier", name: "Courier Bike", type: "bike", price: 450,  lvl: 3, a: "#b4ff5c", b: "#2f6b12", wf: 0.40, speed: 1.10, steer: 1.28, hit: 0.98 },
     { id: "cab",     name: "Night Cab",    type: "car",  price: 1500, lvl: 5, a: "#ffcf5e", b: "#7d5200", wf: 0.64, speed: 0.95, steer: 0.90, hit: 0.70 },
@@ -8314,7 +8314,7 @@ window.GLTFLoader = GLTFLoader;
     hideHint();
     Snd.stopEngine();
     /* the city runs behind the menu: the first frame a reviewer sees is the game, not a black panel */
-    try { if (window.RACE3D && RACE3D.menuBackdrop) RACE3D.menuBackdrop({ stage: ((SAVE.rlvl || 1) - 1) % 3 + 1, color: vehCol(vehicle()), body: (vehicle().type === "car" && (vehicle().price || 0) >= 1500) ? "coupe" : "hatch" }); } catch (e) {}
+    try { if (window.RACE3D && RACE3D.menuBackdrop) RACE3D.menuBackdrop({ stage: ((SAVE.rlvl || 1) - 1) % 3 + 1, color: vehCol(vehicle()), body: vehicle().type === "car" ? "coupe" : "hatch" }); } catch (e) {}
   }
 
   function startRun(modeId) {
@@ -10446,7 +10446,7 @@ window.GLTFLoader = GLTFLoader;
       clearTimeout(R3.bannerT);
       R3.bannerT = setTimeout(function () { ban.className = bossRace ? "boss" : ""; }, 2400);
     }
-    RACE3D.start({ stage: stage, maxSpeed: maxSpeed, slow: hasBoost("slowmo"), shield: hasBoost("shield"), dbl: hasBoost("dblcoin"), color: colHex, body: (v.type === "car" && (v.price || 0) >= 1500) ? "coupe" : "hatch",
+    RACE3D.start({ stage: stage, maxSpeed: maxSpeed, slow: hasBoost("slowmo"), shield: hasBoost("shield"), dbl: hasBoost("dblcoin"), color: colHex, body: v.type === "car" ? "coupe" : "hatch",
       tune: { steer: 1 + 0.07 * upgRank("tyres"), accel: 1 + 0.10 * upgRank("turbo"), grip: 1 + 0.05 * upgRank("susp"), armor: upgRank("body") },
       onHud: race3dHud, onFinish: race3dFinish });
   }
