@@ -8691,6 +8691,9 @@ window.GLTFLoader = GLTFLoader;
       use3d = true;
     }
     var sel = selItem();
+    /* when the 3D showroom owns this canvas a 2D context is unavailable - skip the flat overlay */
+    if (!use3d) {
+    var sel = selItem();
     var c = cvs.getContext("2d");
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var W = cvs.clientWidth || 150, H = cvs.clientHeight || 118;
@@ -8719,6 +8722,7 @@ window.GLTFLoader = GLTFLoader;
         c.restore();
       }
     } catch (e) {} finally { ctx = old; }
+    }
 
     if (info) {
       if (sel.kind === "veh") {
@@ -11967,7 +11971,7 @@ window.GLTFLoader = GLTFLoader;
     if (TEST) { window.__rc = RC; window.__race = RACE; window.__net = NET; }
     if (TEST && QS.get("coins")) SAVE.coins = parseInt(QS.get("coins"), 10) || 0;
     if (TEST && QS.get("xp")) SAVE.xp = parseInt(QS.get("xp"), 10) || 0;
-    buildGarage();
+    try { buildGarage(); } catch (e) {}
     if (TEST && SIM > 0) startRun(); else showHome();
     if (TEST && QS.get("auto") === "play") setTimeout(function () { if (elPlay) elPlay.click(); }, 60);
     if (TEST && QS.get("mode")) setTimeout(function () {
