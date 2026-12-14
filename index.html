@@ -5231,6 +5231,7 @@
     G.best = SAVE.best;
     hudCache.best = -1;
     syncHud();
+    if (TEST) { window.__rc = RC; window.__race = RACE; window.__net = NET; }
     if (TEST && QS.get("coins")) SAVE.coins = parseInt(QS.get("coins"), 10) || 0;
     if (TEST && QS.get("xp")) SAVE.xp = parseInt(QS.get("xp"), 10) || 0;
     buildGarage();
