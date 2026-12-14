@@ -7537,11 +7537,11 @@ window.GLTFLoader = GLTFLoader;
     },
     heroCam: function (o) {
       o = o || {};
-      R.cy = o.y != null ? o.y : 1.15;
-      R.cz = o.z != null ? o.z : 5.2;
-      R.cl = o.cl != null ? o.cl : 0.80;
-      R.cfz = o.cfz != null ? o.cfz : -2.6;
-      R.heroX = o.x != null ? o.x : 0.95;
+      R.cy = o.y != null ? o.y : 0.98;
+      R.cz = o.z != null ? o.z : 4.15;
+      R.cl = o.cl != null ? o.cl : 0.62;
+      R.cfz = o.cfz != null ? o.cfz : -1.6;
+      R.heroX = o.x != null ? o.x : 0.85;
     },
     camReset: function () { R.cy = 3.5; R.cz = 7.4; R.cl = 1.1; R.cfz = -10; R.heroX = 0; },
     step: function (n, dt) { for (var i = 0; i < (n || 1); i++) update(dt || 1 / 60); if (R.renderer) R.renderer.render(R.scene, R.cam); }
