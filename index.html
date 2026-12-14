@@ -7305,6 +7305,18 @@ window.GLTFLoader = GLTFLoader;
     },
     touch: function (steer, gas) { S.touchSteer = steer; S.touchGas = gas; },
     nitro: function () { if ((S.nitroCharges || 0) > 0 && S.nitroT <= 0) { S.nitroCharges--; S.nitroT = 2.0; } },
+    dbg: function () {
+      return {
+        cars: Object.keys(CARS),
+        asked: CARS_ASKED,
+        glb: !!(S.me && S.me.userData.glb),
+        wheels: (S.me && S.me.userData.wheels) ? S.me.userData.wheels.length : 0,
+        calls: R.renderer ? R.renderer.info.render.calls : 0,
+        tris: R.renderer ? R.renderer.info.render.triangles : 0,
+        fps: window.__fps || 0,
+        stage: S.stage, speed: S.speed
+      };
+    },
     step: function (n, dt) { for (var i = 0; i < (n || 1); i++) update(dt || 1 / 60); if (R.renderer) R.renderer.render(R.scene, R.cam); }
   };
 })();
