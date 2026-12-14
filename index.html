@@ -350,9 +350,13 @@
     #subrow button{padding:7px 4px;font-size:9px;}
   }
 
-  #home{position:absolute;inset:0;display:none;z-index:2;flex-direction:column;padding:14px 14px 54px;
-    background:radial-gradient(120% 90% at 50% 22%,rgba(5,9,18,.86),rgba(3,5,10,.975));}
-  #home.show{display:flex;animation:fade .2s ease-out;}
+  #home{position:absolute;inset:0;display:none;z-index:2;padding:10px;place-items:center;
+    background:rgba(3,6,11,.96);}
+  #home.show{display:grid;animation:fade .2s ease-out;}
+  .hpanel{width:100%;max-width:520px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;
+    padding:14px 16px;border-radius:20px;border:1px solid rgba(255,255,255,.10);
+    background:rgba(11,17,30,.90);backdrop-filter:blur(20px) saturate(120%);-webkit-backdrop-filter:blur(20px) saturate(120%);
+    box-shadow:0 26px 70px rgba(0,0,0,.6);}
   .htop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
   .hlvl{display:flex;flex-direction:column;gap:5px;min-width:132px;}
   .hlvl b{font-size:clamp(30px,6.4vh,52px);line-height:.92;font-weight:900;letter-spacing:-.01em;color:var(--cyan);text-shadow:0 0 24px rgba(var(--cyan-rgb),.45);}
@@ -476,12 +480,33 @@
     font-size:9px;font-weight:800;letter-spacing:.14em;color:#9fb4d4;pointer-events:none;white-space:nowrap;}
   #orghint.show{display:block;}
   /* ---- portrait phone layout: stack instead of squeezing ---- */
+  body:not(.portrait) .hpanel{max-width:min(100%,980px);display:flex;flex-direction:row;flex-wrap:wrap;gap:9px 16px;align-items:flex-start;}
+  body:not(.portrait) .mtile b{font-size:11.5px;letter-spacing:.10em;}
+  body:not(.portrait) .mtile span{font-size:8px;letter-spacing:.06em;margin-top:2px;}
+  body:not(.portrait) .mtile .lk{top:auto;bottom:7px;right:9px;font-size:8px;}
+  body:not(.portrait) .mtile.live b{font-size:13px;letter-spacing:.12em;}
+  body:not(.portrait) .mtile{padding:9px 9px 20px;}
+  body:not(.portrait) .mtile.live{padding:9px 10px 20px;}
+  body:not(.portrait) .htop{flex:1 1 100%;}
+  body:not(.portrait) .hbrand{flex:1 1 22%;margin-top:0;}
+  body:not(.portrait) .hmid{flex:1 1 72%;flex-direction:row;align-items:stretch;gap:8px;padding:0;}
+  body:not(.portrait) .hmid .mrow{flex:1 1 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  body:not(.portrait) .hmid .mtile.live{flex:0 0 26%;}
+  body:not(.portrait) .hmid .mtile span{display:block;font-size:8.5px;}
+  body:not(.portrait) .hbot{flex:1 1 42%;margin-top:0;flex-direction:row;align-items:center;gap:8px;}
+  body:not(.portrait) #hprev{width:96px;height:56px;flex:0 0 auto;}
+  body:not(.portrait) .hveh{padding:7px 10px;}
+  body:not(.portrait) #homegarage{padding:10px 14px;}
+  body:not(.portrait) .hfoot{flex:1 1 52%;margin-top:0;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;}
+  body:not(.portrait) #hnext{flex:1 1 100%;margin-top:0;}
   body.portrait .mrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
   body.portrait .mtile{width:100%;}
   body.portrait .mtile span{display:block;}
   body.portrait .hbot{flex-wrap:wrap;gap:6px;}
   body.portrait #hprev{width:96px;height:56px;}
   body.portrait #ginfo{flex:1 1 120px;min-width:0;}
+  body.portrait .hveh b{font-size:12px;letter-spacing:.06em;}
+  body.portrait #hcar{white-space:normal;overflow:visible;font-size:12px;letter-spacing:.06em;}
   body.portrait .giname{font-size:12px;}
   body.portrait .gitype{font-size:8px;}
   body.portrait .hbrand{font-size:clamp(26px,9vw,40px);}
@@ -600,6 +625,7 @@
 </div>
 
 <div id="home">
+ <div class="hpanel">
   <div class="htop">
     <div class="hlvl"><b id="hlevel">LVL 1</b><div class="xpbar"><i id="hxpfill"></i></div></div>
     <div class="hright">
@@ -621,8 +647,8 @@
   <div class="hfoot">
     <div class="hthemes"><span class="hlbl">THEME</span><div id="hthpal"></div></div>
     <button id="homehow">HOW TO PLAY</button>
-
   </div>
+ </div>
 </div>
 
 <div id="over">
