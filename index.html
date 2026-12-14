@@ -3268,6 +3268,7 @@
     RC.keys = {}; RC.gas = false; RC.brake = false;
     if (!RC.track) rcBuildTrack();
     rcBuildLevel(level || SAVE.rlvl || 1);
+    RC.startAt = 0;
     var list = [rcRacerMe()];
     var guests = (NET.role === "host") ? NET.guests.slice(0, 7) : [];
     for (var g = 0; g < guests.length; g++) {
@@ -3283,7 +3284,7 @@
   }
 
   /* the guest starts the same neon circuit as the host, with the room's humans in it */
-  function startRaceLevelRoster(roster, myId) {
+  function startRaceLevelRoster(roster, myId, startAt) {
     RC.phase = "count"; RC.cd = 3.0; RC.t = 0; RC.results = null;
     RC.boostT = 0; RC.nitro = 0; RC.shield = 0; RC.invuln = 0; RC.hitFlash = 0; RC.steer = 0;
     RC.keys = {};
@@ -3305,6 +3306,7 @@
       if (isMe) meIdx = list.length - 1;
     }
     while (list.length < 6) list.push(rcRacerBot(list.length));
+    RC.startAt = startAt || 0;
     rcBegin(list, meIdx);
   }
 
@@ -3353,7 +3355,8 @@
   function rcUpdate(dt) {
     if (!RC.on) return;
     if (RC.phase === "count") {
-      if (NET.role !== "guest") RC.cd -= dt;
+      if (RC.startAt) RC.cd = Math.max(0, (RC.startAt - Date.now()) / 1000);
+      else if (NET.role !== "guest") RC.cd -= dt;
       var el = document.getElementById("rcount");
       if (el) {
         el.classList.add("on");
@@ -3971,7 +3974,8 @@
           RACE.trackId = d.tk || 0;
           var hasNet = false;
           for (var q = 0; q < RC.racers.length; q++) if (RC.racers[q].netId) hasNet = true;
-          if (!RC.on || !hasNet) startRaceLevelRoster(d.r || [], myNetId);
+          if (!RC.on || !hasNet) startRaceLevelRoster(d.r || [], myNetId, d.st);
+          else if (d.st) RC.startAt = d.st;
         } else if (d.t === "busy") {
           if (!got) { got = true; cb("busy"); }
         } else {
@@ -4143,15 +4147,17 @@
     setTimeout(function () {
       if (G.mode !== "lobby") return;
       /* tell the room before the lights go out, or a joined player waits forever */
+      var startAt = Date.now() + 3400;
       if (NET.role === "host" && NET.code) {
         var sendRoster = function () {
-          netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster(), tk: RACE.trackId || 0 });
+          netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster(), tk: RACE.trackId || 0, st: startAt });
         };
         sendRoster();
         setTimeout(sendRoster, 500);
         setTimeout(sendRoster, 1400);
       }
       startRaceLevel(SAVE.rlvl || 1, seats);
+      if (NET.role === "host" && NET.code) RC.startAt = startAt;
     }, ms);
   }
   function quickJoin() {
