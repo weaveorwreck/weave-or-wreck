@@ -8311,6 +8311,9 @@ window.GLTFLoader = GLTFLoader;
     buildThemePalette();
     var tb = document.getElementById("topbar");
     if (tb) tb.style.visibility = "hidden";
+    /* leaving a race from its exit button used to leave the race HUD and the touch pad on top of the menu */
+    var rhHome = document.getElementById("racehud"); if (rhHome) rhHome.classList.remove("on");
+    var tcHome = document.getElementById("tctrl"); if (tcHome) tcHome.classList.remove("on");
     if (elHome) elHome.classList.add("show");
     checkOrient();
     hideHint();
