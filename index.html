@@ -841,7 +841,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     keys: {}, touchSteer: 0, touchGas: false
   };
   var HALF = 7, LANES = 4;
-  var HORIZON = 0x1a0a33;
+  var HORIZON = 0x170c2b;
   function laneX(i) { return -HALF + (2 * HALF / LANES) * (i + 0.5); }
   function rng(seed) { return function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }; }
 
@@ -985,9 +985,11 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
 
     /* sky: vertical gradient dome, horizon colour matches the fog */
     var sky = new T.Mesh(new T.SphereGeometry(600, 20, 14),
-      new T.MeshBasicMaterial({ map: gradTex([[0, "#2c0d57"], [0.34, "#4a1580"], [0.62, "#23103f"], [1, "#12081f"]]),
+      new T.MeshBasicMaterial({ map: gradTex([[0, "#140622"], [0.3, "#2a0f4c"], [0.58, "#1a0b2c"], [1, "#08050f"]]),
         side: T.BackSide, depthWrite: false, fog: false }));
     sc.add(sky);
+    var ground = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshBasicMaterial({ color: 0x090612 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06; sc.add(ground);
 
     /* road */
     var road = new T.Mesh(new T.PlaneGeometry(HALF * 2, S.len + 400), new T.MeshLambertMaterial({ color: 0x1c2437 }));
