@@ -2696,11 +2696,16 @@
       maxS: raceCarSpeed(v), vname: v.name
     };
   }
+  /* the room shares whichever race is on screen: the neon circuit or the highway */
+  function netList() { return (G.mode === "rcrace") ? RC.racers : RACE.racers; }
+  function netLive() { return (G.mode === "rcrace") ? RC.on : RACE.on; }
+
   function netRoster() {
     var out = [];
-    for (var i = 0; i < RACE.racers.length; i++) {
-      var r = RACE.racers[i];
-      out.push({ id: r.netId || r.id, n: r.name, vn: r.vname, a: r.colA, b: r.colB, bike: r.bike, ms: r.maxS, me: !!r.me });
+    var list = netList();
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      out.push({ id: r.netId || r.id, n: r.name, v: r.veh, vn: r.vname, a: r.colA, b: r.colB, bike: r.bike, ms: r.maxS, me: !!r.me });
     }
     return out;
   }
@@ -3273,8 +3278,38 @@
     }
     var want = Math.max(0, Math.min(5 - guests.length, (seats === undefined ? 5 : seats)));
     for (var i = 0; i < want; i++) list.push(rcRacerBot(i));
+    rcBegin(list, 0);
+  }
+
+  /* the guest starts the same neon circuit as the host, with the room's humans in it */
+  function startRaceLevelRoster(roster, myId) {
+    RC.phase = "count"; RC.cd = 3.0; RC.t = 0; RC.results = null;
+    RC.boostT = 0; RC.nitro = 0; RC.shield = 0; RC.invuln = 0; RC.hitFlash = 0; RC.steer = 0;
+    RC.keys = {};
+    if (!RC.track) rcBuildTrack();
+    rcBuildLevel(SAVE.rlvl || 1);
+    var list = [], meIdx = 0;
+    for (var i = 0; i < roster.length && list.length < 6; i++) {
+      var e = roster[i];
+      if (!e || !e.id) continue;
+      var v = vehById(e.v) || VEHICLES[0];
+      var isMe = (e.id === myId);
+      list.push({
+        id: e.id, netId: e.id, name: isMe ? "YOU" : String(e.n || ("RACER " + (i + 1))),
+        me: isMe, bot: false, remote: !isMe,
+        x: 0, y: 0, a: 0, off: 0, speed: 0, lap: 0, prog: 0, place: 1, fin: 0,
+        colA: e.a || v.a, colB: e.b || v.b, veh: v.id, bike: !!e.bike,
+        maxS: e.ms || raceCarSpeed(v), vname: e.vn || v.name
+      });
+      if (isMe) meIdx = list.length - 1;
+    }
+    while (list.length < 6) list.push(rcRacerBot(list.length));
+    rcBegin(list, meIdx);
+  }
+
+  function rcBegin(list, meIdx) {
     rcGrid(list);
-    RC.me = 0;
+    RC.me = meIdx;
     RC.on = true;
     G.mode = "rcrace";
     if (elHome) elHome.classList.remove("show");
@@ -3384,7 +3419,7 @@
     for (i = 0; i < RC.racers.length; i++) {
       var r = RC.racers[i];
       if (r.me) continue;
-      if (NET.role === "guest" && r.tx !== undefined) {
+      if (!r.bot && r.tx !== undefined) {
         var k2 = Math.min(1, dt * 9);
         r.x += (r.tx - r.x) * k2; r.y += (r.ty - r.y) * k2;
         r.lap = r.tlap || 0; r.prog = r.tprog || 0;
@@ -3906,8 +3941,9 @@
         setTimeout(function () { netPub(TOPIC + NET.code + "/down", { t: "welcome", seats: seats }); }, 500);
       }
     } else if (d.t === "me") {
-      for (var j = 0; j < RACE.racers.length; j++) {
-        var r = RACE.racers[j];
+      var lst4 = netList();
+      for (var j = 0; j < lst4.length; j++) {
+        var r = lst4[j];
         if (r.netId === d.from) {
           r.tx = d.x; r.ty = d.y; r.ta = d.a;
           r.lap = d.lap || 0; r.prog = d.prog || 0; r.fin = d.fin || 0;
@@ -3932,7 +3968,7 @@
         } else if (d.t === "roster") {
           if (!got) { got = true; cb("ok"); }
           RACE.trackId = d.tk || 0;
-          if (!RACE.on) startRaceFromRoster(d.r || [], myNetId);
+          if (!RC.on) startRaceLevelRoster(d.r || [], myNetId);
         } else if (d.t === "busy") {
           if (!got) { got = true; cb("busy"); }
         } else {
@@ -3957,13 +3993,15 @@
       if (d.phase === "count") RACE.cd = d.cd;
       if (typeof d.t2 === "number") RACE.t = Math.max(RACE.t, d.t2);
       var arr = d.r || [];
+      var lst3 = netList();
       for (var i = 0; i < arr.length; i++) {
         var s2 = arr[i];
-        for (var j = 0; j < RACE.racers.length; j++) {
-          var r = RACE.racers[j];
+        for (var j = 0; j < lst3.length; j++) {
+          var r = lst3[j];
           if (r.netId === s2.id) {
             r.tx = s2.x; r.ty = s2.y; r.ta = s2.a;
             r.lap = s2.lap; r.prog = s2.prog; r.fin = s2.fin;
+            r.tlap = s2.lap; r.tprog = s2.prog;
             if (r.x === 0 && r.y === 0) { r.x = s2.x; r.y = s2.y; }
           }
         }
@@ -3972,13 +4010,14 @@
   }
 
   function netPushState() {
-    if (NET.role !== "host" || !RACE.on || !NET.ready) return;
+    if (NET.role !== "host" || !netLive() || !NET.ready) return;
     var now = performance.now();
     if (now - NET.sendT < 100) return;
     NET.sendT = now;
     var out = [];
-    for (var i = 0; i < RACE.racers.length; i++) {
-      var r = RACE.racers[i];
+    var lst = netList();
+    for (var i = 0; i < lst.length; i++) {
+      var r = lst[i];
       if (r.me) continue;
       if (r.netId && r.tx !== undefined) {
         out.push({ id: r.netId, x: r.tx, y: r.ty, a: r.ta, lap: r.lap, prog: r.prog, fin: r.fin });
@@ -3990,11 +4029,12 @@
   }
 
   function netPushMe() {
-    if (NET.role !== "guest" || !RACE.on || !NET.ready) return;
+    if (NET.role !== "guest" || !netLive() || !NET.ready) return;
     var now = performance.now();
     if (now - NET.sendT < 125) return;
     NET.sendT = now;
-    var me = RACE.racers[RACE.me];
+    var lst2 = netList();
+    var me = lst2[G.mode === "rcrace" ? RC.me : RACE.me];
     if (!me) return;
     netPub(TOPIC + NET.code + "/up", { t: "me", x: me.x, y: me.y, a: me.a, lap: me.lap, prog: me.prog, fin: me.fin });
   }
