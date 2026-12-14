@@ -3989,9 +3989,10 @@
   function netGuestRecv(d) {
     if (!d || !d.t) return;
     if (d.t === "st") {
-      if (RACE.phase === "count" && d.phase === "go") RACE.phase = "go";
-      if (d.phase === "count") RACE.cd = d.cd;
-      if (typeof d.t2 === "number") RACE.t = Math.max(RACE.t, d.t2);
+      var lr = (G.mode === "rcrace") ? RC : RACE;
+      if (lr.phase === "count" && d.phase === "go") lr.phase = "go";
+      if (d.phase === "count" && typeof d.cd === "number") lr.cd = d.cd;
+      if (typeof d.t2 === "number") lr.t = Math.max(lr.t, d.t2);
       var arr = d.r || [];
       var lst3 = netList();
       for (var i = 0; i < arr.length; i++) {
@@ -4025,7 +4026,8 @@
         out.push({ id: r.id, x: r.x, y: r.y, a: r.a, lap: r.lap, prog: r.prog, fin: r.fin });
       }
     }
-    netPub(TOPIC + NET.code + "/down", { t: "st", phase: RACE.phase, cd: RACE.cd, t2: RACE.t, r: out });
+    var lp = (G.mode === "rcrace") ? RC : RACE;
+    netPub(TOPIC + NET.code + "/down", { t: "st", phase: lp.phase, cd: lp.cd, t2: lp.t, r: out });
   }
 
   function netPushMe() {
