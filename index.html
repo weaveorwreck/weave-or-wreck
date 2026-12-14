@@ -691,12 +691,15 @@
   .upbody{align-items:stretch;gap:clamp(10px,2vh,18px);}
   .hbot{padding-top:4px;}
 
-  /* landscape: the tiles grow to fill the panel instead of leaving a hole under them */
-  body:not(.portrait) .hmid{justify-content:stretch;}
-  body:not(.portrait) .hmid > .mtile,body:not(.portrait) .hmid > .mrow{flex:1 1 0;min-height:0;}
-  body:not(.portrait) .mrow{flex-direction:column;}
-  body:not(.portrait) .mrow .mtile{flex:1 1 0;display:flex;flex-direction:column;justify-content:center;}
-  body:not(.portrait) .mtile.live{display:flex;flex-direction:column;justify-content:center;}
+  /* landscape: the tile block takes the panel height and centres, so there is no hole under it */
+  body:not(.portrait) .hmid{flex:1 1 auto;justify-content:center;}
+  body:not(.portrait) .mrow{flex-direction:column;gap:12px;}
+  body:not(.portrait) .mtile.live{min-height:clamp(96px,16vh,150px);display:flex;flex-direction:column;justify-content:center;}
+  body:not(.portrait) .mrow .mtile{min-height:clamp(78px,12vh,116px);display:flex;flex-direction:column;justify-content:center;}
+  /* garage: the module list and the car fill the card instead of sitting in its top half */
+  #upanel{display:flex;flex-direction:column;height:100%;}
+  #upanel .upbody{flex:1 1 auto;min-height:0;}
+  #upanel #uinstall{margin-top:auto;}
 </style>
 </head>
 <body>
