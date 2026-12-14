@@ -469,6 +469,25 @@
   .hbrand,.hlvl,#fscore{text-shadow:0 4px 0 rgba(0,0,0,.28);}
   #over{background:radial-gradient(120% 90% at 50% 40%,rgba(5,7,13,.35),rgba(5,7,13,.82)) !important;}
   #lobby,#raceres{background:radial-gradient(120% 90% at 50% 40%,rgba(5,7,13,.35),rgba(5,7,13,.82)) !important;}
+  #orghint{position:absolute;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    z-index:31;display:none;padding:5px 12px;border-radius:999px;background:rgba(10,16,28,.78);
+    font-size:9px;font-weight:800;letter-spacing:.14em;color:#9fb4d4;pointer-events:none;white-space:nowrap;}
+  #orghint.show{display:block;}
+  /* ---- portrait phone layout: stack instead of squeezing ---- */
+  body.portrait .mrow{flex-direction:column;gap:7px;}
+  body.portrait .mtile{width:100%;}
+  body.portrait .mtile span{display:block;}
+  body.portrait .hbot{flex-wrap:wrap;gap:6px;}
+  body.portrait #hprev{width:96px;height:56px;}
+  body.portrait #ginfo{flex:1 1 120px;min-width:0;}
+  body.portrait .giname{font-size:12px;}
+  body.portrait .gitype{font-size:8px;}
+  body.portrait .hbrand{font-size:clamp(26px,9vw,40px);}
+  #ltracks{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 8px;}
+  .tchip{border:0;border-radius:12px;padding:6px 2px;font-size:8px;font-weight:800;letter-spacing:.06em;
+    color:#9fb4d4;background:linear-gradient(180deg,#2b3d5e,#1d2b46);cursor:pointer;
+    box-shadow:0 3px 0 rgba(4,7,14,.5), inset 0 2px 3px rgba(255,255,255,.14);}
+  .tchip.on{color:#08131f;background:linear-gradient(180deg,var(--cyan),var(--cyan-d));}
 </style>
 </head>
 <body>
@@ -584,6 +603,7 @@
   <div class="lcard">
     <div class="lhead"><span>RACING</span><b id="lroom"></b></div>
     <div id="lseats"></div>
+    <div id="ltracks"></div>
     <div class="lrow">
       <button id="lquick">QUICK JOIN</button>
       <button id="lcreate" class="alt">CREATE A ROOM</button>
@@ -617,6 +637,7 @@
   </div>
 </div>
 
+<div id="orghint"></div>
 <div id="rotate">
   <div class="rotwrap">
     <div class="phoneicon"></div>
@@ -1162,6 +1183,12 @@
 
   /* ----------------------------------------------------------------- resize */
   var bgGrad = null, vignette = null, lightSprite = null, glowSprite = null;
+  var PERF = { low: false, frames: 0, t0: 0, auto: true };
+  function detectLowEnd() {
+    var mem = navigator.deviceMemory || 4;
+    var cores = navigator.hardwareConcurrency || 4;
+    return mem <= 3 || cores <= 4;
+  }
 
   function makeRadial(size, inner, outer) {
     var c = document.createElement("canvas");
@@ -1176,7 +1203,7 @@
   }
 
   function resize() {
-    G.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    G.dpr = Math.min(window.devicePixelRatio || 1, PERF.low ? 1.25 : 2);
     G.W = cv.clientWidth || window.innerWidth;
     G.H = cv.clientHeight || window.innerHeight;
     cv.width = Math.max(1, Math.round(G.W * G.dpr));
@@ -1788,18 +1815,19 @@
       if (G.mode === "play" && G.orientPaused) { G.paused = false; G.orientPaused = false; }
       return;
     }
-    var land = window.innerWidth > window.innerHeight;
-    var need = orientNeeded();
-    var bad = (need === "landscape" && !land) || (need === "portrait" && land);
-    if (bad) {
-      el.classList.add("show");
-      var m = document.getElementById("rotmsg");
-      if (m) m.textContent = need === "landscape" ? "TURN YOUR PHONE SIDEWAYS TO USE THE MENU" : "TURN YOUR PHONE UPRIGHT TO DRIVE";
-      if (G.mode === "play") { G.paused = true; G.orientPaused = true; }
-    } else {
-      el.classList.remove("show");
-      if (G.mode === "play" && G.orientPaused) { G.paused = false; G.orientPaused = false; }
+    /* Never block on orientation: a phone with rotation lock on would be stuck
+       on a blank screen. The layout adapts instead; a small hint is shown. */
+    el.classList.remove("show");
+    if (G.mode === "play" && G.orientPaused) { G.paused = false; G.orientPaused = false; }
+    var land2 = window.innerWidth > window.innerHeight;
+    var hint = document.getElementById("orghint");
+    if (hint) {
+      var want = (G.mode === "play") ? "portrait" : "landscape";
+      var off = (want === "landscape" && !land2) || (want === "portrait" && land2);
+      hint.classList.toggle("show", off);
+      hint.textContent = want === "landscape" ? "TURN SIDEWAYS FOR THE BIG MENU" : "TURN UPRIGHT TO DRIVE";
     }
+    document.body.classList.toggle("portrait", !land2);
   }
 
   function drawHomePreview() {
@@ -2343,7 +2371,7 @@
   var RACE = {
     on: false, phase: "off", cd: 3.6, t: 0, laps: 3,
     racers: [], me: 0, track: null, results: null,
-    room: "", isHost: false, maxPlayers: 8, lobbyT: 0, net: null,
+    room: "", isHost: false, maxPlayers: 8, lobbyT: 0, net: null, trackId: 0,
     steer: 0, keys: {}
   };
 
@@ -2351,14 +2379,39 @@
     var p = clamp((veh.price || 0) / 9000, 0, 1);
     return 0.92 + 0.30 * p;
   }
+  var TRACKS = [
+    { n: "OVAL", rx: 0.335, ry: 0.315, w: 0.27, c: "#e8eefc" },
+    { n: "WIDE OVAL", rx: 0.365, ry: 0.255, w: 0.33, c: "#ffd24a" },
+    { n: "TWIN LOOP", rx: 0.300, ry: 0.340, w: 0.22, c: "#8cff78" },
+    { n: "HAIRPIN", rx: 0.245, ry: 0.360, w: 0.26, c: "#ff6aa8" },
+    { n: "SPEEDWAY", rx: 0.395, ry: 0.235, w: 0.30, c: "#7fe8ff" },
+    { n: "CIRCUIT", rx: 0.320, ry: 0.300, w: 0.18, c: "#b48cff" },
+    { n: "ARENA", rx: 0.260, ry: 0.260, w: 0.34, c: "#ff7a45" },
+    { n: "NIGHT RUN", rx: 0.345, ry: 0.285, w: 0.24, c: "#eaf2ff" }
+  ];
+  function trackDef() { return TRACKS[RACE.trackId || 0] || TRACKS[0]; }
   function trackGeom() {
-    var W = G.W, H = G.H, m = Math.min(W, H);
-    var rx = W * 0.335, ry = H * 0.315;
+    var W = G.W, H = G.H, m = Math.min(W, H), td = trackDef();
+    var rx = W * td.rx, ry = H * td.ry;
     return {
-      cx: W / 2, cy: H / 2, rx: rx, ry: ry,
-      w: Math.max(44, m * 0.27),
+      cx: W / 2, cy: H / 2, rx: rx, ry: ry, kerb: td.c, name: td.n,
+      w: Math.max(40, m * td.w),
       perim: Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)))
     };
+  }
+  function buildTrackChips() {
+    var box = document.getElementById("ltracks");
+    if (!box) return;
+    box.innerHTML = "";
+    for (var i = 0; i < TRACKS.length; i++) {
+      var b = document.createElement("button");
+      b.className = "tchip" + (i === (RACE.trackId || 0) ? " on" : "");
+      b.textContent = TRACKS[i].n;
+      (function (k) {
+        b.addEventListener("click", function (e) { e.stopPropagation(); RACE.trackId = k; buildTrackChips(); });
+      })(i);
+      box.appendChild(b);
+    }
   }
   function trackPos(a, off) {
     var t = RACE.track;
@@ -2475,7 +2528,7 @@
     var n = Math.max(0, Math.min(7 - guests.length, (seats === undefined ? 7 : seats)));
     for (var i = 0; i < n; i++) list.push(raceRacerBot(i));
     buildGrid(list);
-    if (NET.role === "host" && guests.length) netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster() });
+    if (NET.role === "host" && guests.length) netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster(), tk: RACE.trackId || 0 });
     RACE.me = 0;
     RACE.on = true; RACE.phase = "count"; RACE.cd = 3.0; RACE.t = 0; RACE.results = null;
     RACE.steer = 0;
@@ -2859,7 +2912,7 @@
       if (RACE.on && RACE.phase !== "count") {
         netPub(TOPIC + NET.code + "/down", { t: "busy" });
       } else if (RACE.on) {
-        netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster() });
+        netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster(), tk: RACE.trackId || 0 });
       } else {
         var seats = NET.guests.length;
         netPub(TOPIC + NET.code + "/down", { t: "welcome", seats: seats });
@@ -2891,6 +2944,7 @@
           renderSeatsLobby();
         } else if (d.t === "roster") {
           if (!got) { got = true; cb("ok"); }
+          RACE.trackId = d.tk || 0;
           if (!RACE.on) startRaceFromRoster(d.r || [], myNetId);
         } else if (d.t === "busy") {
           if (!got) { got = true; cb("busy"); }
@@ -3022,6 +3076,7 @@
     if (elOver) elOver.classList.remove("show");
     if (elRaceRes) elRaceRes.classList.remove("show");
     if (elLobby) elLobby.classList.add("show");
+    buildTrackChips();
     renderSeats(1);
     var note = document.getElementById("lnote");
     if (note) note.textContent = "";
@@ -3728,8 +3783,10 @@
     ctx.restore();
 
     /* vignette */
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, G.W, G.H);
+    if (!PERF.low) {
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, G.W, G.H);
+    }
 
     /* slow-mo tint */
     if (G.slowT > 0) {
@@ -3927,6 +3984,16 @@
       /* keep drawing the frozen scene */
     }
     render();
+    /* watch the real frame rate and drop to the light renderer if the phone struggles */
+    if (PERF.auto) {
+      PERF.frames++;
+      if (!PERF.t0) PERF.t0 = ts;
+      if (ts - PERF.t0 > 2500) {
+        var fps = PERF.frames * 1000 / (ts - PERF.t0);
+        if (fps < 42 && !PERF.low) { PERF.low = true; resize(); }
+        PERF.frames = 0; PERF.t0 = ts;
+      }
+    }
   }
 
   function botStep() {
@@ -3982,6 +4049,7 @@
     if (TEST && QS.get("auto") === "play") setTimeout(function () { if (elPlay) elPlay.click(); }, 60);
     if (TEST && QS.get("mode")) setTimeout(function () {
       var mq = QS.get("mode");
+      if (QS.get("track")) RACE.trackId = parseInt(QS.get("track"), 10) || 0;
       if (mq === "race") { startRace(parseInt(QS.get("seats") || "7", 10)); return; }
       startRun(mq); G.armed = true;
       if (QS.get("tl")) G.timeLeft = parseFloat(QS.get("tl"));
@@ -4083,6 +4151,7 @@
     window.TW.RACE = RACE; window.TW.NET = NET; window.TW.NETQ = { quickJoin: quickJoin, createRoom: createRoom };
   }
 
+  PERF.low = detectLowEnd();
   CG.boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
