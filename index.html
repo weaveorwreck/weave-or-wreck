@@ -824,23 +824,6 @@
   </div>
 </div>
 
-<div id="lobby">
-  <div class="lcard">
-    <div class="lhead"><span>RACING</span><b id="lroom"></b></div>
-    <div id="lseats"></div>
-    <div id="ltracks"></div>
-    <div class="lrow">
-      <button id="lquick">QUICK JOIN</button>
-      <button id="lcreate" class="alt">CREATE A ROOM</button>
-    </div>
-    <div class="lrow">
-      <input id="lcode" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false" />
-      <button id="ljoin">JOIN A ROOM</button>
-    </div>
-    <div id="lnote"></div>
-    <button id="lclose">BACK</button>
-  </div>
-</div>
 
 <button id="rnitro" aria-label="Nitro">NITRO</button>
 <div id="rctrl"></div>
@@ -8293,8 +8276,7 @@ window.GLTFLoader = GLTFLoader;
         b.addEventListener("click", function (e) {
           e.stopPropagation();
           Snd.unlock();
-          if (m.score) startScore();
-          else if (m.race) startRace3D(SAVE.rlvl || 1);
+          if (m.race) startRace3D(SAVE.rlvl || 1);
           else startRun(m.id);
         });
         row.appendChild(b);
@@ -10805,24 +10787,12 @@ window.GLTFLoader = GLTFLoader;
   }
 
   var NET = { client: null, role: "", code: "", ready: false, guests: [], sendT: 0, onMsg: null, players: 1, topics: [] };
-  var MQTT_CDN = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
-  var BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
   var TOPIC = "wowrace/v1/";
   var myNetId = "";
 
   function netRand() { return Math.random().toString(36).slice(2, 9); }
 
-  function mqttLoad(cb) {
-    var fired = false;
-    function once(v) { if (!fired) { fired = true; cb(v); } }
-    if (window.mqtt) { once(true); return; }
-    var sc = document.createElement("script");
-    sc.src = MQTT_CDN;
-    sc.onload = function () { once(!!window.mqtt); };
-    sc.onerror = function () { once(false); };
-    document.head.appendChild(sc);
-    setTimeout(function () { once(!!window.mqtt); }, 7000);
-  }
+  function mqttLoad(cb) { cb(false); return; }
 
   function netClose() {
     try { if (NET.client) NET.client.end(true); } catch (e) {}
@@ -10830,56 +10800,13 @@ window.GLTFLoader = GLTFLoader;
     NET.guests = []; NET.onMsg = null; NET.players = 1; NET.topics = [];
   }
 
-  function netConnect(cb) {
-    if (NET.client && NET.ready) { cb(true); return; }
-    mqttLoad(function (ok) {
-      if (!ok) { cb(false); return; }
-      if (!myNetId) myNetId = "w" + netRand();
-      var bi = 0;
-      function attempt() {
-        var c;
-        try {
-          c = window.mqtt.connect(BROKERS[bi], {
-            clientId: myNetId, clean: true, connectTimeout: 6000,
-            reconnectPeriod: 3000, keepalive: 20, resubscribe: true
-          });
-        } catch (e) { cb(false); return; }
-        var done = false;
-        function fail() {
-          if (done) return;
-          done = true;
-          try { c.end(true); } catch (e) {}
-          bi++;
-          if (bi < BROKERS.length) attempt(); else cb(false);
-        }
-        c.on("connect", function () {
-          NET.client = c; NET.ready = true;
-          /* a reconnect has to put every subscription back */
-          for (var ti = 0; ti < NET.topics.length; ti++) {
-            try { c.subscribe(NET.topics[ti], { qos: 0 }); } catch (e) {}
-          }
-          if (!done) { done = true; cb(true); }
-        });
-        c.on("offline", function () { NET.ready = false; });
-        c.on("reconnect", function () { NET.ready = false; });
-        c.on("message", function (t, p) { netDispatch(t, p.toString()); });
-        c.on("error", fail);
-        c.on("close", function () { if (!done) fail(); });
-        setTimeout(fail, 9000);
-      }
-      attempt();
-    });
-  }
+  function netConnect(cb) { cb(false); return; }
 
   function netSub(topic) {
     if (NET.topics.indexOf(topic) < 0) NET.topics.push(topic);
     try { NET.client.subscribe(topic, { qos: 0 }); } catch (e) {}
   }
-  function netPub(topic, obj) {
-    if (!NET.client || !NET.ready) return;
-    obj.from = myNetId;
-    try { NET.client.publish(topic, JSON.stringify(obj)); } catch (e) {}
-  }
+  function netPub(topic, obj) { return; }
 
   function netDispatch(topic, payload) {
     var d = null;
@@ -10890,88 +10817,12 @@ window.GLTFLoader = GLTFLoader;
   }
 
   /* ---- host ---- */
-  function netHost(code, cb) {
-    NET.role = "host"; NET.code = code;
-    function go() {
-      NET.onMsg = netHostMsg;
-      netSub(TOPIC + code + "/up");
-      cb("ok");
-    }
-    if (NET.client && NET.ready) { go(); return; }
-    netConnect(function (ok) { if (!ok) cb("offline"); else go(); });
-  }
+  function netHost(code, cb) { cb("offline"); return; }
 
-  function netHostMsg(topic, d) {
-    if (d.t === "join") {
-      var have = false;
-      for (var i = 0; i < NET.guests.length; i++) if (NET.guests[i].id === d.from) have = true;
-      if (!have && NET.guests.length < 7) {
-        NET.guests.push({ id: d.from, name: "RACER " + (NET.guests.length + 1) });
-        renderSeatsLobby();
-      }
-      if (RACE.on && RACE.phase !== "count") {
-        netPub(TOPIC + NET.code + "/down", { t: "busy" });
-      } else if (RACE.on) {
-        netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster(), tk: RACE.trackId || 0 });
-      } else {
-        var seats = NET.guests.length;
-        netPub(TOPIC + NET.code + "/down", { t: "welcome", seats: seats });
-        setTimeout(function () { netPub(TOPIC + NET.code + "/down", { t: "welcome", seats: seats }); }, 500);
-      }
-    } else if (d.t === "me") {
-      var lst4 = netList();
-      for (var j = 0; j < lst4.length; j++) {
-        var r = lst4[j];
-        if (r.netId === d.from) {
-          if (G.mode === "rcrace") {
-            r.td = d.d; r.toff = d.off; r.tfin = d.fin || 0;
-            if (!isFinite(r.d)) { r.d = d.d; }
-            if (!isFinite(r.off)) { r.off = d.off; }
-          } else {
-            r.tx = d.x; r.ty = d.y; r.ta = d.a;
-            r.lap = d.lap || 0; r.prog = d.prog || 0; r.fin = d.fin || 0;
-          }
-        }
-      }
-    } else if (d.t === "bye") {
-      NET.guests = NET.guests.filter(function (g) { return g.id !== d.from; });
-      renderSeatsLobby();
-    }
-  }
+  function netHostMsg(topic, d) { return; }
 
   /* ---- guest ---- */
-  function netJoin(code, cb) {
-    NET.role = "guest"; NET.code = code;
-    function go() {
-      var got = false;
-      NET.onMsg = function (t, d) {
-        if (d.t === "welcome") {
-          if (!got) { got = true; cb("ok"); }
-          NET.players = (d.seats || 0) + 1;
-          renderSeatsLobby();
-        } else if (d.t === "roster") {
-          if (!got) { got = true; cb("ok"); }
-          RACE.trackId = d.tk || 0;
-          var hasNet = false;
-          for (var q = 0; q < RC.racers.length; q++) if (RC.racers[q].netId) hasNet = true;
-          if (!RC.on || !hasNet) startRaceLevelRoster(d.r || [], myNetId, d.st);
-          else if (d.st) RC.startAt = d.st;
-        } else if (d.t === "busy") {
-          if (!got) { got = true; cb("busy"); }
-        } else {
-          netGuestRecv(d);
-        }
-      };
-      netSub(TOPIC + code + "/down");
-      /* the public broker drops the odd packet: ask three times */
-      [300, 1200, 2500].forEach(function (ms) {
-        setTimeout(function () { if (!got) netPub(TOPIC + code + "/up", { t: "join" }); }, ms);
-      });
-      setTimeout(function () { if (!got) { got = true; cb("notfound"); } }, 9000);
-    }
-    if (NET.client && NET.ready) { go(); return; }
-    netConnect(function (ok) { if (!ok) cb("offline"); else go(); });
-  }
+  function netJoin(code, cb) { cb("offline"); return; }
 
   function netGuestRecv(d) {
     if (!d || !d.t) return;
@@ -11098,25 +10949,8 @@ window.GLTFLoader = GLTFLoader;
   var elLobby = document.getElementById("lobby");
   var elRaceRes = document.getElementById("raceres");
 
-  function openLobby() {
-    RACE.on = false; RACE.phase = "off"; RACE.room = ""; RACE.isHost = false;
-    G.mode = "lobby";
-    if (elHome) elHome.classList.remove("show");
-    if (elOver) elOver.classList.remove("show");
-    if (elRaceRes) elRaceRes.classList.remove("show");
-    if (elLobby) elLobby.classList.add("show");
-    buildTrackChips();
-    renderSeats(1);
-    var note = document.getElementById("lnote");
-    if (note) note.textContent = "";
-    checkOrient();
-  }
-  function closeLobby() {
-    if (elLobby) elLobby.classList.remove("show");
-    if (NET.code) netPub(TOPIC + NET.code + "/up", { t: "bye" });
-    netClose();
-    showHome();
-  }
+  function openLobby() { return; }
+  function closeLobby() { return; }
   function renderSeats(filled) {
     var box = document.getElementById("lseats");
     var room = document.getElementById("lroom");
@@ -11151,86 +10985,9 @@ window.GLTFLoader = GLTFLoader;
       if (NET.role === "host" && NET.code) RC.startAt = startAt;
     }, ms);
   }
-  function quickJoin() {
-    RACE.room = ""; RACE.isHost = false;
-    renderSeatsLobby();
-    lobbyNote("LOOKING FOR A RACE\u2026");
-    var settled = false;
-    var guard = setTimeout(function () {
-      if (settled) return;
-      settled = true;
-      lobbyNote("MULTIPLAYER TIMED OUT \u00b7 RACING THE BOTS");
-      lobbyStart(600, 7);
-    }, 16000);
-    netQuick(function (res) {
-      if (settled || G.mode !== "lobby") return;
-      settled = true; clearTimeout(guard);
-      if (res.role === "host") {
-        RACE.room = res.code; RACE.isHost = true;
-        netHost(res.code, function (r) {
-          if (G.mode !== "lobby") return;
-          if (r !== "ok") {
-            lobbyNote("MULTIPLAYER OFFLINE \u00b7 RACING THE BOTS");
-            RACE.room = ""; renderSeatsLobby();
-            lobbyStart(700, 7);
-            return;
-          }
-          renderSeatsLobby();
-          lobbyNote(res.players > 1
-            ? "MATCHED " + (res.players - 1) + " PLAYER \u00b7 BOTS FILL THE REST"
-            : "NOBODY ELSE IN THE QUEUE \u00b7 BOTS FILL THE SEATS");
-          lobbyStart(4500, 7);
-        });
-      } else if (res.role === "guest") {
-        RACE.room = res.code; RACE.isHost = false;
-        netJoin(res.code, function (r2) {
-          if (G.mode !== "lobby") return;
-          if (r2 === "ok") { renderSeatsLobby(); lobbyNote("JOINED A LIVE ROOM \u00b7 WAITING FOR THE GRID"); }
-          else {
-            lobbyNote("COULD NOT REACH THE ROOM \u00b7 RACING THE BOTS");
-            RACE.room = ""; renderSeatsLobby();
-            lobbyStart(800, 7);
-          }
-        });
-      } else {
-        lobbyNote("MULTIPLAYER OFFLINE \u00b7 RACING THE BOTS");
-        lobbyStart(800, 7);
-      }
-    });
-  }
-  function createRoom() {
-    RACE.room = roomCode(); RACE.isHost = true;
-    renderSeatsLobby();
-    lobbyNote("ROOM " + RACE.room + " \u00b7 SHARE THE CODE");
-    netHost(RACE.room, function (res) {
-      if (G.mode !== "lobby") return;
-      if (res === "ok") {
-        lobbyNote("ROOM " + RACE.room + " \u00b7 BOTS FILL THE SEATS IN 20s");
-        lobbyStart(20000, 7);
-      } else {
-        lobbyNote("MULTIPLAYER OFFLINE \u00b7 RACING THE BOTS");
-        RACE.room = ""; renderSeatsLobby();
-        lobbyStart(900, 7);
-      }
-    });
-  }
-  function joinRoom() {
-    var inp = document.getElementById("lcode");
-    var code = inp ? String(inp.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
-    if (code.length < 4) { lobbyNote("ENTER THE 4-LETTER ROOM CODE"); return; }
-    RACE.room = code; RACE.isHost = false;
-    renderSeatsLobby();
-    lobbyNote("CONNECTING TO " + code + "\u2026");
-    netJoin(code, function (res) {
-      if (G.mode !== "lobby") return;
-      if (res === "ok") lobbyNote("CONNECTED \u00b7 WAITING FOR THE GRID");
-      else if (res === "busy") lobbyNote("THAT RACE ALREADY STARTED \u00b7 ASK FOR A NEW CODE");
-      else {
-        lobbyNote("ROOM " + code + " NOT FOUND");
-        RACE.room = ""; renderSeatsLobby();
-      }
-    });
-  }
+  function quickJoin() { return; }
+  function createRoom() { return; }
+  function joinRoom() { return; }
   function roomCode() {
     var A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", s = "";
     for (var i = 0; i < 4; i++) s += A.charAt(Math.floor(rnd() * A.length));
@@ -12077,16 +11834,11 @@ window.GLTFLoader = GLTFLoader;
   if (elReviveAd) elReviveAd.addEventListener("click", function (e) { e.stopPropagation(); reviveAd(); });
   if (elReviveCoins) elReviveCoins.addEventListener("click", function (e) { e.stopPropagation(); reviveWithCoins(); });
   if (elAdCoins) elAdCoins.addEventListener("click", function (e) { e.stopPropagation(); watchCoinAd(); });
-  var elLq = $("lquick"), elLc = $("lcreate"), elLj = $("ljoin"), elLcl = $("lclose");
-  if (elLq) elLq.addEventListener("click", function (e) { e.stopPropagation(); quickJoin(); });
-  if (elLc) elLc.addEventListener("click", function (e) { e.stopPropagation(); createRoom(); });
-  if (elLj) elLj.addEventListener("click", function (e) { e.stopPropagation(); joinRoom(); });
-  if (elLcl) elLcl.addEventListener("click", function (e) { e.stopPropagation(); closeLobby(); });
   var elRa = $("ragain"), elRh = $("rhome");
   if (elRa) elRa.addEventListener("click", function (e) {
     e.stopPropagation();
     if (elRaceRes) elRaceRes.classList.remove("show");
-    if (window.__lastRes === "dodge") { startScore(); return; }
+    if (window.__lastRes === "dodge") { startRun("dodge"); return; }
     startRace3D(R3.level || SAVE.rlvl || 1);
   });
   var elRn = $("rnext");
@@ -12097,7 +11849,7 @@ window.GLTFLoader = GLTFLoader;
   /* the 3D race is the game: the big button starts it, the top-down dodger stays on its own tile */
   if (elPlay) elPlay.addEventListener("click", function (e) {
     e.stopPropagation();
-    if (window.RACE3D) startRace3D(SAVE.rlvl || 1); else startScore();
+    if (window.RACE3D) startRace3D(SAVE.rlvl || 1); else startRun("dodge");
   });
   if (elHomeGarage) elHomeGarage.addEventListener("click", function (e) { e.stopPropagation(); buildGarage(); if (elHome) elHome.classList.remove("show"); elGaragePanel.classList.add("show"); });
   if (elHomeHow) elHomeHow.addEventListener("click", function (e) {
@@ -12390,7 +12142,7 @@ window.GLTFLoader = GLTFLoader;
       buildGarage: buildGarage, applyVehicle: applyVehicle, refreshAdUi: refreshAdUi
     };
     window.TW.RACE = RACE; window.TW.updateRace = updateRace;
-    window.TW.RC = RC; window.TW.updateRC = rcUpdate; window.TW.startRaceLevel = startRaceLevel; window.TW.rcNitro = rcNitroFire; window.TW.NET = NET; window.TW.NETQ = { quickJoin: quickJoin, createRoom: createRoom };
+    window.TW.RC = RC; window.TW.updateRC = rcUpdate; window.TW.startRaceLevel = startRaceLevel; window.TW.rcNitro = rcNitroFire;
   }
 
   PERF.low = detectLowEnd();
