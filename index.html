@@ -627,12 +627,25 @@
     display:none;z-index:6;}
   #glbar.on{display:block;}
   #glbar i{display:block;height:100%;width:0%;border-radius:3px;background:linear-gradient(90deg,#31e6ff,#8cff78);}
+
+  html,body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;}
+  #tctrl{position:fixed;left:0;right:0;bottom:0;display:none;z-index:7;pointer-events:none;}
+  #tctrl.on{display:block;}
+  #tctrl .tb{position:absolute;bottom:14px;pointer-events:auto;display:flex;align-items:center;justify-content:center;
+    border-radius:18px;border:1px solid rgba(120,230,255,.45);background:rgba(10,26,40,.55);color:#d8fbff;
+    font-weight:900;letter-spacing:.1em;font-size:13px;backdrop-filter:blur(6px);}
+  #tleft{left:14px;width:74px;height:74px;font-size:22px;}
+  #tright{left:98px;width:74px;height:74px;font-size:22px;}
+  #tgas{right:14px;width:104px;height:74px;}
+  #tnitro2{right:128px;width:74px;height:74px;font-size:11px;}
+  .tb:active{background:rgba(40,220,255,.35);}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <canvas id="gl"></canvas>
 <div id="glbar"><i></i></div>
+<div id="tctrl"><div class="tb" id="tleft">&#9664;</div><div class="tb" id="tright">&#9654;</div><div class="tb" id="tnitro2">NITRO</div><div class="tb" id="tgas">HOLD</div></div>
 
 <div id="hud">
   <div id="topbar">
@@ -785,6 +798,7 @@
     <div id="rrescoins"></div>
     <div class="lrow">
       <button id="rnext">NEXT RACE</button>
+      <button id="rnext2" class="alt" style="display:none">2x COINS (WATCH AD)</button>
       <button id="ragain" class="alt">RACE AGAIN</button>
       <button id="rhome" class="alt">HOME</button>
     </div>
@@ -969,7 +983,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     S.stage = opts.stage || 1;
     S.len = [1400, 1900, 2400][Math.min(2, S.stage - 1)];
     S.dist = 0; S.speed = 0; S.off = laneX(1); S.t = 0; S.done = false;
-    S.boostT = 0; S.nitroT = 0; S.shieldT = 0; S.hitT = 0; S.shake = 0;
+    S.boostT = 0; S.nitroT = 0; S.shieldT = 0; S.hitT = 0; S.shake = 0; S.nitroCharges = 0;
     S.maxSpeed = opts.maxSpeed || 52;
     S.onHud = opts.onHud || null;
     S.onFinish = opts.onFinish || null;
@@ -1023,10 +1037,13 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     R.cam.updateProjectionMatrix();
   }
 
+  var fpsAcc = 0, fpsN = 0;
   function loop() {
     R.raf = requestAnimationFrame(loop);
     if (!R.on) return;
-    var dt = Math.min(0.05, R.clock.getDelta());
+    var raw = R.clock.getDelta();
+    var dt = Math.min(0.05, raw);
+    if (raw > 0) { fpsAcc += 1 / raw; fpsN++; if (fpsN >= 30) { window.__fps = Math.round(fpsAcc / fpsN); fpsAcc = 0; fpsN = 0; } }
     update(dt);
     R.renderer.render(R.scene, R.cam);
   }
@@ -1075,7 +1092,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
       dz = pk.position.z + S.dist;
       if (Math.abs(dz) < 3.0 && Math.abs(pk.userData.off - S.off) < 2.0) {
         pk.userData.got = true; pk.visible = false;
-        if (pk.userData.kind === "nitro") S.nitroT = 2.0; else S.shieldT = 8.0;
+        if (pk.userData.kind === "nitro") S.nitroCharges = (S.nitroCharges || 0) + 1; else S.shieldT = 8.0;
         if (S.onHud) S.onHud({ pick: pk.userData.kind });
       }
     }
@@ -1115,7 +1132,8 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
 
     if (S.onHud) S.onHud({
       speed: S.speed * 3.6, rank: S.rank, total: S.cars.length + 1,
-      prog: Math.min(1, S.dist / S.len), nitro: S.nitroT > 0, shield: S.shieldT > 0
+      prog: Math.min(1, S.dist / S.len), nitro: (S.nitroCharges || 0) > 0 || S.nitroT > 0,
+      charges: S.nitroCharges || 0, shield: S.shieldT > 0
     });
     if (!S.done && S.dist >= S.len) {
       S.done = true;
@@ -1136,7 +1154,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
       if (k === "arrowright") S.keys.right = down;
     },
     touch: function (steer, gas) { S.touchSteer = steer; S.touchGas = gas; },
-    nitro: function () { if (S.nitroT <= 0 && S.state) S.nitroT = 0; },
+    nitro: function () { if ((S.nitroCharges || 0) > 0 && S.nitroT <= 0) { S.nitroCharges--; S.nitroT = 2.0; } },
     step: function (n, dt) { for (var i = 0; i < (n || 1); i++) update(dt || 1 / 60); if (R.renderer) R.renderer.render(R.scene, R.cam); }
   };
 })();
@@ -3850,6 +3868,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
   }
   function race3dFinish(place) {
     R3.on = false;
+    var tc2 = document.getElementById("tctrl"); if (tc2) tc2.classList.remove("on");
     if (window.RACE3D) RACE3D.stop();
     var bar = document.getElementById("glbar"); if (bar) bar.classList.remove("on");
     var rh = document.getElementById("racehud"); if (rh) rh.classList.remove("on");
@@ -3877,6 +3896,23 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
       }
     }
     window.__lastRes = "race";
+    R3.lastCash = cash;
+    var adb = document.getElementById("rnext2");
+    if (adb) {
+      var okAds = (typeof Ads !== "undefined") && Ads.ready();
+      adb.style.display = okAds ? "" : "none";
+      adb.onclick = function (e) {
+        e.stopPropagation();
+        adb.disabled = true;
+        CG.requestAd("rewarded", function (res) {
+          adb.disabled = false;
+          if (!res || !res.ok) return;
+          SAVE.coins += R3.lastCash; SAVE.save();
+          if (cl) cl.textContent = "+" + (R3.lastCash * 2) + " COINS (2x)  \u00b7  " + SAVE.coins + " TOTAL";
+          adb.style.display = "none";
+        });
+      };
+    }
     var rnx = document.getElementById("rnext"); if (rnx) rnx.style.display = "";
     if (elRaceRes) elRaceRes.classList.add("show");
     raceControls(false);
@@ -3905,10 +3941,25 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     var rt = document.getElementById("rtime"); if (rt) rt.style.display = "none";
     var nb = document.getElementById("rnitro"); if (nb) { nb.style.display = "block"; nb.classList.remove("act"); }
     R3.on = true;
+    var tc = document.getElementById("tctrl"); if (tc) tc.classList.add("on");
     if (!R3.hooked) {
       R3.hooked = true;
-      window.addEventListener("keydown", function (e) { if (R3.on) RACE3D.key(e.key, true); });
+      window.addEventListener("keydown", function (e) { if (!R3.on) return; if (e.key === " " || e.code === "Space") { RACE3D.nitro(); return; } RACE3D.key(e.key, true); });
       window.addEventListener("keyup", function (e) { if (R3.on) RACE3D.key(e.key, false); });
+      var tL = document.getElementById("tleft"), tR = document.getElementById("tright");
+      var tG = document.getElementById("tgas"), tN = document.getElementById("tnitro2");
+      var hold = { l: false, r: false, g: false };
+      function pushTouch() { RACE3D.touch((hold.r ? 1 : 0) - (hold.l ? 1 : 0), hold.g); }
+      function bindHold(el, key) {
+        if (!el) return;
+        el.addEventListener("pointerdown", function (e) { e.preventDefault(); hold[key] = true; pushTouch(); });
+        var off = function () { hold[key] = false; pushTouch(); };
+        el.addEventListener("pointerup", off);
+        el.addEventListener("pointercancel", off);
+        el.addEventListener("pointerleave", off);
+      }
+      bindHold(tL, "l"); bindHold(tR, "r"); bindHold(tG, "g");
+      if (tN) tN.addEventListener("pointerdown", function (e) { e.preventDefault(); if (R3.on) RACE3D.nitro(); });
       var gl = document.getElementById("gl");
       if (gl) {
         var dragX = null, dragging = false;
