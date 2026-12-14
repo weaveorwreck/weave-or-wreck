@@ -490,7 +490,7 @@
     color:#9fb4d4;background:linear-gradient(180deg,#2b3d5e,#1d2b46);cursor:pointer;
     box-shadow:0 3px 0 rgba(4,7,14,.5), inset 0 2px 3px rgba(255,255,255,.14);}
   .tchip.on{color:#08131f;background:linear-gradient(180deg,var(--cyan),var(--cyan-d));}
-  /* ---- phone race controls: stick right, gas and brake left ---- */
+  /* ---- nitro button: touch is drag and tap only, no pads ---- */
   #rctrl{position:absolute;inset:0;display:none;z-index:6;pointer-events:none;}
   #rctrl.on{display:block;}
   #rleft{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));
@@ -4908,8 +4908,8 @@
   if (elHomeGarage) elHomeGarage.addEventListener("click", function (e) { e.stopPropagation(); buildGarage(); if (elHome) elHome.classList.remove("show"); elGaragePanel.classList.add("show"); });
   if (elHomeHow) elHomeHow.addEventListener("click", function (e) {
     e.stopPropagation();
-    if (elHnext) elHnext.textContent = "TAP LEFT OR RIGHT OF THE CAR \u00b7 ON A LAPTOP USE ARROWS OR A/D";
-    if (elHcar) elHcar.textContent = "UP = SPEED \u00b7 DOWN = BRAKE \u00b7 GRAZE CARS FOR A COMBO";
+    if (elHnext) elHnext.textContent = "DRAG LEFT OR RIGHT TO STEER \u00b7 ON A LAPTOP USE ARROWS OR A/D";
+    if (elHcar) elHcar.textContent = "SPEED BUILDS ON ITS OWN \u00b7 GRAZE CARS FOR A COMBO \u00b7 TAP TO FIRE NITRO IN RACING";
   });
   if (elHome) elHome.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   if (elGarageBtn) elGarageBtn.addEventListener("click", function (e) { e.stopPropagation(); buildGarage(); if (elHome) elHome.classList.remove("show"); elGaragePanel.classList.add("show"); });
