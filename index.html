@@ -2799,7 +2799,8 @@
     var onc = rnd() < 0.34;
     RACE.traffic.push({
       x: laneX(lane), y: me.y - G.H * 1.5, w: w, h: h, onc: onc,
-      v: baseSpeed() * (onc ? (0.10 + rnd() * 0.14) : (0.34 + rnd() * 0.24)), col: cols
+      v: baseSpeed() * (onc ? (0.10 + rnd() * 0.14) : (0.34 + rnd() * 0.24)), col: cols,
+      lane: lane, tx: laneX(lane), wt: rand(0.8, 2.6), weave: rnd() < 0.55
     });
   }
   function spawnCoins() {
@@ -2865,6 +2866,18 @@
     for (var i = RACE.traffic.length - 1; i >= 0; i--) {
       var t2 = RACE.traffic[i];
       t2.y += (t2.onc ? 1 : -1) * t2.v * dt;
+      /* some of them change lanes, so the road has to be read, not memorised */
+      if (t2.weave) {
+        t2.wt -= dt;
+        if (t2.wt <= 0) {
+          t2.wt = rand(1.4, 3.2);
+          if (Math.abs(t2.y - me.y) > G.H * 0.34) {
+            var nl = t2.lane + (rnd() < 0.5 ? -1 : 1);
+            if (nl >= 0 && nl < r.lanes) { t2.lane = nl; t2.tx = laneX(nl); }
+          }
+        }
+        t2.x += (t2.tx - t2.x) * Math.min(1, dt * 2.4);
+      }
       if (t2.y > me.y + G.H * 0.55) { RACE.traffic.splice(i, 1); continue; }
       if (!me.fin && RACE.score && RACE.invuln <= 0 &&
           Math.abs(t2.x - me.x) < (cw + t2.w) * 0.44 && Math.abs(t2.y - me.y) < (ch + t2.h) * 0.44) {
@@ -2944,6 +2957,7 @@
     if (coEl) coEl.textContent = RACE.coinsGot + " C";
     if (spdEl) spdEl.textContent = Math.round(me.speed / 6) + " KM/H";
     if (tmEl) {
+      tmEl.style.display = RACE.score ? "none" : "";
       var s = Math.floor(RACE.t);
       tmEl.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
     }
@@ -3224,8 +3238,8 @@
       var r = list[i];
       /* the player starts at the back of the grid */
       var slot = r.me ? list.length - 1 : i;
-      r.a = -0.10 - slot * 0.055;
-      r.off = (slot % 2 === 0 ? -1 : 1) * RC.track.w * 0.22;
+      r.a = -0.10 - slot * 0.085;
+      r.off = (slot % 2 === 0 ? -1 : 1) * RC.track.w * 0.26;
       r.speed = 0; r.lap = 0; r.prog = 0; r.fin = 0;
       var p = rcPos(r.a, r.off); r.x = p.x; r.y = p.y;
     }
@@ -3401,6 +3415,12 @@
     if (a) a.textContent = "P" + me.place + "/" + RC.racers.length;
     if (b) b.textContent = Math.round(me.speed / 6) + " KM/H";
     if (c) c.textContent = (RC.nitro > 0 ? "NITRO " + RC.nitro : "NO NITRO") + (RC.shield ? " \u00b7 SHIELD" : "");
+    var tEl = document.getElementById("rtime");
+    if (tEl) {
+      tEl.style.display = "";
+      var secs = Math.floor(RC.t);
+      tEl.textContent = Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2);
+    }
   }
 
   function rcFinish() {
@@ -3627,8 +3647,9 @@
 
     /* the field */
     var cw = t.w * 0.13, ch = cw * 1.9;
-    for (i = 0; i < RC.racers.length; i++) {
+    for (var pass = 0; pass < 2; pass++) for (i = 0; i < RC.racers.length; i++) {
       var r = RC.racers[i];
+      if ((pass === 0) === !!r.me) continue;   /* the player's car is drawn last, on top */
       ctx.save();
       ctx.translate(r.x, r.y);
       ctx.rotate(rcTan(r.a) + Math.PI / 2);
@@ -5089,7 +5110,20 @@
       var mq = QS.get("mode");
       if (QS.get("track")) RACE.trackId = parseInt(QS.get("track"), 10) || 0;
       if (mq === "race") { startRaceLevel(parseInt(QS.get("rclvl") || String(SAVE.rlvl || 1), 10), parseInt(QS.get("seats") || "5", 10)); return; }
-      if (mq === "score") { startScore(); return; }
+      if (mq === "score") {
+        startScore();
+        var ffs = parseInt(QS.get("ff") || "0", 10);
+        for (var fs = 0; fs < ffs && G.mode === "race"; fs++) updateRace(1 / 60);
+        var wf = 0, mid = 0;
+        for (var q2 = 0; q2 < RACE.traffic.length; q2++) {
+          var tt = RACE.traffic[q2];
+          if (tt.weave) wf++;
+          if (tt.weave && Math.abs(tt.x - tt.tx) > 3) mid++;
+        }
+        document.title = "cars=" + RACE.traffic.length + " weave=" + wf + " mid=" + mid +
+          " dist=" + Math.round(RACE.dist) + " phase=" + RACE.phase;
+        return;
+      }
       startRun(mq); G.armed = true;
       if (QS.get("tl")) G.timeLeft = parseFloat(QS.get("tl"));
       var ff = parseInt(QS.get("ff") || "0", 10);
