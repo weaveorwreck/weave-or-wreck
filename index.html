@@ -4098,6 +4098,15 @@
   function lobbyStart(ms, seats) {
     setTimeout(function () {
       if (G.mode !== "lobby") return;
+      /* tell the room before the lights go out, or a joined player waits forever */
+      if (NET.role === "host" && NET.code) {
+        var sendRoster = function () {
+          netPub(TOPIC + NET.code + "/down", { t: "roster", r: netRoster(), tk: RACE.trackId || 0 });
+        };
+        sendRoster();
+        setTimeout(sendRoster, 500);
+        setTimeout(sendRoster, 1400);
+      }
       startRaceLevel(SAVE.rlvl || 1, seats);
     }, ms);
   }
