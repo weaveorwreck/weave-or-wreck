@@ -3968,7 +3968,9 @@
         } else if (d.t === "roster") {
           if (!got) { got = true; cb("ok"); }
           RACE.trackId = d.tk || 0;
-          if (!RC.on) startRaceLevelRoster(d.r || [], myNetId);
+          var hasNet = false;
+          for (var q = 0; q < RC.racers.length; q++) if (RC.racers[q].netId) hasNet = true;
+          if (!RC.on || !hasNet) startRaceLevelRoster(d.r || [], myNetId);
         } else if (d.t === "busy") {
           if (!got) { got = true; cb("busy"); }
         } else {
