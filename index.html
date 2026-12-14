@@ -2717,6 +2717,17 @@
     RACE.traffic = []; RACE.coinsArr = [];
     RACE.spawnT = 0.9; RACE.coinT = 1.5;
     RACE.dist = 0; RACE.coinsGot = 0; RACE.t = 0; RACE.invuln = 0;
+    /* the road is already busy when the lights go out, not empty for the first few seconds */
+    for (var si = 0; si < RACE.road.lanes; si++) {
+      var sy = -(G.H * (0.30 + 0.42 * si)) - rand(0, G.H * 0.12);
+      var sw = Math.min(G.W, G.H) * 0.058;
+      var sc = BOT_COLS[randi(0, BOT_COLS.length - 1)];
+      RACE.traffic.push({
+        x: laneX(si), y: sy, w: sw, h: sw * 1.95, onc: false,
+        v: baseSpeed() * (0.34 + rnd() * 0.24), col: sc,
+        lane: si, tx: laneX(si), wt: rand(0.8, 2.6), weave: rnd() < 0.55
+      });
+    }
     for (var i = 0; i < RACE.racers.length; i++) {
       var r = RACE.racers[i];
       r.lane = i === 0 ? Math.floor(RACE.road.lanes / 2) : (i % RACE.road.lanes);
