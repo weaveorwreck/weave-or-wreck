@@ -213,6 +213,10 @@
   .lrow button{flex:1 1 0;border:0;border-radius:12px;padding:13px 8px;font-size:11px;font-weight:900;letter-spacing:.12em;
     background:linear-gradient(180deg,var(--cyan-l),var(--cyan-d));color:#04121a;cursor:pointer;}
   .lrow button.alt{background:rgba(255,255,255,.08);color:#cfe0ff;border:1px solid rgba(255,255,255,.14);}
+  /* the rewarded offer matches the skip button in size, font and colour, and carries a video icon */
+  #rnext2{display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    background:linear-gradient(180deg,var(--cyan-l),var(--cyan-d));color:#04121a;border:0;}
+  .vico{width:13px;height:13px;flex:0 0 13px;}
   #lcode{flex:0 0 74px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.06);
     color:#eaf2ff;font-size:15px;font-weight:900;letter-spacing:.16em;text-align:center;text-transform:uppercase;padding:0;}
   #lnote{font-size:10px;letter-spacing:.12em;color:#7f96b8;min-height:14px;margin:4px 0 10px;}
@@ -836,7 +840,7 @@
     <div id="rrescoins"></div>
     <div class="lrow">
       <button id="rnext">NEXT RACE</button>
-      <button id="rnext2" class="alt" style="display:none">2x COINS (WATCH AD)</button>
+      <button id="rnext2" style="display:none"><svg class="vico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 10.5l4.5-2.6v8.2L17 13.5z" fill="currentColor"/></svg>2x COINS</button>
       <button id="ragain" class="alt">RACE AGAIN</button>
       <button id="rhome" class="alt">HOME</button>
     </div>
@@ -12235,7 +12239,12 @@ window.GLTFLoader = GLTFLoader;
   }
 
   PERF.low = detectLowEnd();
-  CG.boot();
+  /* the SDK tag is async: keep trying until it lands, so a slow CDN never leaves ads and progress save off */
+  (function bootSdk(tries) {
+    if (CG.boot()) return;
+    if ((tries || 0) > 50) return;
+    setTimeout(function () { bootSdk((tries || 0) + 1); }, 200);
+  })(0);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
