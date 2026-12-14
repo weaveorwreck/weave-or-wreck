@@ -7487,14 +7487,17 @@ window.GLTFLoader = GLTFLoader;
   var store = (function () {
     var cloud = null;
     return {
+      /* the cloud data module is the primary store on CrazyGames, but localStorage is always written as
+         the fallback, so a data module that silently drops writes can never lose a player's progress */
       get: function (k, d) {
-        try {
-          var v = cloud ? cloud.getItem(k) : window.localStorage.getItem(k);
-          return v == null ? d : v;
-        } catch (e) { return d; }
+        var v = null;
+        try { if (cloud) v = cloud.getItem(k); } catch (e) { v = null; }
+        if (v == null) { try { v = window.localStorage.getItem(k); } catch (e) {} }
+        return v == null ? d : v;
       },
       set: function (k, v) {
-        try { if (cloud) cloud.setItem(k, String(v)); else window.localStorage.setItem(k, String(v)); } catch (e) {}
+        try { window.localStorage.setItem(k, String(v)); } catch (e) {}
+        try { if (cloud) cloud.setItem(k, String(v)); } catch (e) {}
       },
       attach: function (m) { if (m) cloud = m; }
     };
@@ -7650,7 +7653,7 @@ window.GLTFLoader = GLTFLoader;
               });
             }
           } catch (x) {}
-          try { if (sdk.data) store.attach(sdk.data); } catch (x) {}
+          try { if (sdk.data && env === "crazygames") store.attach(sdk.data); } catch (x) {}
           flush();
           if (window.__twOnSdk) window.__twOnSdk();
         })
