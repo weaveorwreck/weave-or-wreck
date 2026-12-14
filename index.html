@@ -722,7 +722,7 @@
   </div>
   <div class="hbrand"><b>WEAVE<br><em>OR WRECK</em></b><span>ONE THUMB &middot; ENDLESS TRAFFIC</span></div>
   <div class="hmid">
-    <button id="playbtn" class="mtile live"><b>ENDLESS</b><span>WEAVE TRAFFIC &middot; CHASE THE MULTIPLIER</span></button>
+    <button id="playbtn" class="mtile live"><b>RACE</b><span>THREE NEON STAGES &middot; BEAT THE BOSS</span></button>
     <div class="mrow" id="mrow"></div>
   </div>
   <div id="hnext"></div>
@@ -12006,7 +12006,11 @@ window.GLTFLoader = GLTFLoader;
   if (elRh) elRh.addEventListener("click", function (e) { e.stopPropagation(); if (elRaceRes) elRaceRes.classList.remove("show"); showHome(); });
   var elHomeBtn = $("homebtn");
   if (elHomeBtn) elHomeBtn.addEventListener("click", function (e) { e.stopPropagation(); showHome(); });
-  if (elPlay) elPlay.addEventListener("click", function (e) { e.stopPropagation(); startScore(); });
+  /* the 3D race is the game: the big button starts it, the top-down dodger stays on its own tile */
+  if (elPlay) elPlay.addEventListener("click", function (e) {
+    e.stopPropagation();
+    if (window.RACE3D) startRace3D(SAVE.rlvl || 1); else startScore();
+  });
   if (elHomeGarage) elHomeGarage.addEventListener("click", function (e) { e.stopPropagation(); buildGarage(); if (elHome) elHome.classList.remove("show"); elGaragePanel.classList.add("show"); });
   if (elHomeHow) elHomeHow.addEventListener("click", function (e) {
     e.stopPropagation();
