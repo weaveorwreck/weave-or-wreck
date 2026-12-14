@@ -136,8 +136,8 @@
     background:radial-gradient(120% 90% at 50% 40%,rgba(5,7,13,.965),rgba(5,7,13,.995));padding:12px;
   }
   #garagePanel.show{display:grid;animation:fade .16s ease-out;}
-  .gview{display:flex;gap:10px;align-items:center;margin:2px 0 8px;}
-  #gpreview{flex:0 0 42%;height:118px;display:block;background:radial-gradient(120% 90% at 50% 40%,rgba(var(--cyan-rgb),.10),rgba(0,0,0,0));border-radius:12px;}
+  .gview{display:flex;flex-direction:column;gap:8px;align-items:stretch;margin:2px 0 8px;}
+  #gpreview{flex:1 1 100%;height:186px;display:block;background:radial-gradient(120% 90% at 50% 40%,rgba(var(--cyan-rgb),.10),rgba(0,0,0,0));border-radius:12px;}
   .gside{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px;}
   #ginfo{flex:0 0 auto;min-width:0;text-align:left;}
   .giname{font-size:15px;font-weight:900;letter-spacing:.04em;color:#eaf2ff;margin-bottom:2px;}
@@ -1143,8 +1143,8 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     }
     sc.add(streaks);
 
-    sc.add(new T.HemisphereLight(0xa8d8ff, 0x241035, 1.25));
-    var dl = new T.DirectionalLight(0xc8e8ff, 0.7); dl.position.set(-12, 26, 10); sc.add(dl);
+    sc.add(new T.HemisphereLight(0xa8d8ff, 0x241035, 0.9));
+    var dl = new T.DirectionalLight(0xc8e8ff, 0.55); dl.position.set(-12, 26, 10); sc.add(dl);
 
     S.hazards = []; S.pads = []; S.picks = []; S.coinData = []; S.coinMesh = null;
     var dens = [1, 1.45, 1.9][Math.min(2, S.stage - 1)];
@@ -1390,8 +1390,8 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
       SH.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       SH.scene = new T.Scene();
       SH.cam = new T.PerspectiveCamera(32, w / h, 0.1, 80);
-      SH.cam.position.set(3.6, 2.0, 5.0);
-      SH.cam.lookAt(0, 0.72, 0);
+      SH.cam.position.set(2.7, 1.55, 3.9);
+      SH.cam.lookAt(0, 0.62, 0);
       var disc = new T.Mesh(new T.CylinderGeometry(2.45, 2.6, 0.2, 44), new T.MeshLambertMaterial({ color: 0x0c1320 }));
       disc.position.y = -0.1; SH.scene.add(disc);
       var rimA = new T.Mesh(new T.TorusGeometry(2.46, 0.045, 6, 56), new T.MeshBasicMaterial({ color: 0x2bd8ff }));
