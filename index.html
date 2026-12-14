@@ -2453,6 +2453,13 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
 
   function isPhone() {
     if (TEST && QS.get("forcephone") === "1") return true;
+    var dt = null;
+    try {
+      var sd = window.CrazyGames && window.CrazyGames.SDK;
+      if (sd && sd.systemInfo && sd.systemInfo.device) dt = sd.systemInfo.device.type;
+    } catch (e) {}
+    if (dt === "mobile" || dt === "tablet") return true;
+    if (dt === "desktop") return false;
     var t = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
     var mn = Math.min(screen.width || 9999, screen.height || 9999);
     return t && mn <= 620;
@@ -4051,7 +4058,15 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
         adb.disabled = true;
         CG.requestAd("rewarded", function (res) {
           adb.disabled = false;
-          if (!res || !res.ok) return;
+          if (!res || !res.ok) {
+            var code = (res && res.code) || "other";
+            if (typeof Ads !== "undefined" && Ads.onError) Ads.onError(code);
+            if (code === "adsDisabled" || code === "adblock" || code === "disabled") {
+              adb.style.display = "none";
+            }
+            if (cl) cl.textContent = (typeof Ads !== "undefined" && Ads.note) ? Ads.note : "The ad could not be shown. Coins are still yours from the race.";
+            return;
+          }
           SAVE.coins += R3.lastCash; SAVE.save();
           if (cl) cl.textContent = "+" + (R3.lastCash * 2) + " COINS (2x)  \u00b7  " + SAVE.coins + " TOTAL";
           adb.style.display = "none";
