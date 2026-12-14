@@ -7145,7 +7145,7 @@ window.GLTFLoader = GLTFLoader;
     S.me.position.z = -S.dist;
     S.me.rotation.z = -steerIn * 0.10;
     S.me.rotation.y = -steerIn * 0.05;
-    S.wheelSpin = (S.wheelSpin || 0) + S.speed * dt * 2.1;
+    S.wheelSpin = ((S.wheelSpin || 0) + S.speed * dt * 2.1) % (Math.PI * 2);
     applyWheels(S.me, S.wheelSpin, steerIn);
     for (i = 0; i < S.cars.length; i++) applyWheels(S.cars[i].mesh, S.wheelSpin, 0);
 
@@ -7267,8 +7267,8 @@ window.GLTFLoader = GLTFLoader;
     SH.renderer.setSize(w, h, false);
     SH.cam.aspect = w / h;
     var asp = w / h, dd = asp > 2.4 ? 1.6 : asp > 1.6 ? 1.32 : 1.0;
-    SH.cam.position.set(2.9 * dd, 2.05 * dd, -4.2 * dd);
-    SH.cam.lookAt(0, 0.52, 0.15);
+    SH.cam.position.set(3.45 * dd, 1.72 * dd, -3.85 * dd);
+    SH.cam.lookAt(0, 0.50, 0.08);
     SH.cam.updateProjectionMatrix();
     var key = (opts.body || "hatch") + ":" + (opts.color || 0);
     if (key !== SH.key) {
