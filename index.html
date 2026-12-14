@@ -488,6 +488,31 @@
     color:#9fb4d4;background:linear-gradient(180deg,#2b3d5e,#1d2b46);cursor:pointer;
     box-shadow:0 3px 0 rgba(4,7,14,.5), inset 0 2px 3px rgba(255,255,255,.14);}
   .tchip.on{color:#08131f;background:linear-gradient(180deg,var(--cyan),var(--cyan-d));}
+  /* ---- phone race controls: stick right, gas and brake left ---- */
+  #rctrl{position:absolute;inset:0;display:none;z-index:6;pointer-events:none;}
+  #rctrl.on{display:block;}
+  #rleft{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));
+    display:flex;gap:12px;pointer-events:auto;}
+  .rpad{width:78px;height:78px;border-radius:50%;border:0;font-size:11px;font-weight:900;letter-spacing:.1em;
+    color:#08131f;background:linear-gradient(180deg,var(--cyan),var(--cyan-d));touch-action:none;
+    box-shadow:0 7px 0 rgba(4,7,14,.55), inset 0 3px 6px rgba(255,255,255,.35), inset 0 -7px 12px rgba(0,0,0,.25);}
+  #rbrake{background:linear-gradient(180deg,#ff8a8a,#c33a3a);color:#1a0a0a;}
+  .rpad.act{transform:translateY(4px);box-shadow:0 2px 0 rgba(4,7,14,.55), inset 0 4px 8px rgba(0,0,0,.32);}
+  #rstick{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));
+    width:138px;height:138px;border-radius:50%;pointer-events:auto;touch-action:none;
+    background:radial-gradient(circle at 50% 38%, rgba(74,102,148,.6), rgba(20,29,49,.88));
+    box-shadow:0 9px 0 rgba(4,7,14,.5), inset 0 5px 9px rgba(255,255,255,.18), inset 0 -9px 16px rgba(0,0,0,.38);}
+  #rknob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+    background:linear-gradient(180deg,#9fe0ff,#2f9fd0);
+    box-shadow:0 5px 12px rgba(0,0,0,.45), inset 0 3px 7px rgba(255,255,255,.5);
+    transition:transform .06s linear;}
+  @media (max-height:470px){
+    .rpad{width:72px;height:72px;font-size:10px;}
+    #rstick{width:116px;height:116px;}
+    #rknob{width:54px;height:54px;margin:-27px 0 0 -27px;}
+    #rleft{gap:9px;bottom:calc(10px + env(safe-area-inset-bottom));}
+    #rstick{bottom:calc(10px + env(safe-area-inset-bottom));}
+  }
 </style>
 </head>
 <body>
@@ -617,6 +642,13 @@
   </div>
 </div>
 
+<div id="rctrl">
+  <div id="rleft">
+    <button id="rbrake" class="rpad" aria-label="Brake">BRAKE</button>
+    <button id="rgas" class="rpad" aria-label="Gas">GAS</button>
+  </div>
+  <div id="rstick" aria-label="Steering stick"><div id="rknob"></div></div>
+</div>
 <div id="racehud">
   <div class="rpill" id="rlap">LAP 1/3</div>
   <div class="rpill" id="rpos">1/8</div>
@@ -1823,7 +1855,7 @@
     var land2 = window.innerWidth > window.innerHeight;
     var hint = document.getElementById("orghint");
     if (hint) {
-      var want = (G.mode === "play") ? "portrait" : "landscape";
+      var want = (G.mode === "play" || G.mode === "race") ? "portrait" : "landscape";
       var off = (want === "landscape" && !land2) || (want === "portrait" && land2);
       hint.classList.toggle("show", off);
       hint.textContent = want === "landscape" ? "TURN SIDEWAYS FOR THE BIG MENU" : "TURN UPRIGHT TO DRIVE";
@@ -2373,7 +2405,7 @@
     on: false, phase: "off", cd: 3.6, t: 0, laps: 3,
     racers: [], me: 0, track: null, results: null,
     room: "", isHost: false, maxPlayers: 8, lobbyT: 0, net: null, trackId: 0,
-    steer: 0, keys: {}
+    steer: 0, keys: {}, gas: false, brake: false, ctrlOn: false, stick: 0
   };
 
   function raceCarSpeed(veh) {
@@ -2517,6 +2549,7 @@
     if (tb) tb.style.visibility = "hidden";
     var rh = document.getElementById("racehud");
     if (rh) rh.classList.add("on");
+    raceControls(true);
     checkOrient();
     Snd.startEngine();
     CG.gameplayStart();
@@ -2542,6 +2575,7 @@
     if (tb) tb.style.visibility = "hidden";
     var rh = document.getElementById("racehud");
     if (rh) rh.classList.add("on");
+    raceControls(true);
     checkOrient();
     Snd.startEngine();
     CG.gameplayStart();
@@ -2576,8 +2610,11 @@
     if (!me.fin) {
       var maxS = baseSpeed() * me.maxS;
       var onTrack = trackDist(me.x, me.y) < t.w * 0.5;
-      var target = onTrack ? maxS : maxS * 0.45;
-      me.speed += (target - me.speed) * Math.min(1, dt * (onTrack ? 1.6 : 3.2));
+      /* gas and brake pedals; letting go keeps the car rolling */
+      var thr = RACE.brake ? 0.18 : (RACE.gas ? 1 : 0.62);
+      var target = maxS * thr * (onTrack ? 1 : 0.45);
+      var rate = RACE.brake ? 4.4 : (RACE.gas ? 2.3 : 1.5);
+      me.speed += (target - me.speed) * Math.min(1, dt * rate * (onTrack ? 1 : 1.6));
       me.heading += steerIn * dt * 2.5 * clamp(me.speed / maxS, 0.25, 1);
       me.x += Math.cos(me.heading) * me.speed * dt;
       me.y += Math.sin(me.heading) * me.speed * dt;
@@ -2713,6 +2750,7 @@
       }
     }
     if (elRaceRes) elRaceRes.classList.add("show");
+    raceControls(false);
     var rh = document.getElementById("racehud");
     if (rh) rh.classList.remove("on");
   }
@@ -3823,12 +3861,76 @@
     if (G.taps === 2) hideHint();
   }
 
+  /* ---------------------------------------------------- phone race controls */
+  var elRctrl = document.getElementById("rctrl");
+  var elStick = document.getElementById("rstick");
+  var elKnob = document.getElementById("rknob");
+  var elGas = document.getElementById("rgas");
+  var elBrake = document.getElementById("rbrake");
+  var stickPtr = null;
+
+  function raceControls(on) {
+    RACE.ctrlOn = !!on;
+    if (elRctrl) elRctrl.classList.toggle("on", !!on);
+    var m = document.getElementById("mute");
+    if (m) m.style.display = on ? "none" : "";
+    RACE.gas = false; RACE.brake = false; RACE.stick = 0;
+    if (!on) RACE.steer = 0;
+    if (elKnob) elKnob.style.transform = "translate(0px,0px)";
+    if (elGas) elGas.classList.remove("act");
+    if (elBrake) elBrake.classList.remove("act");
+  }
+  function stickMove(e) {
+    var r = elStick.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var max = r.width * 0.33;
+    var dx = e.clientX - cx, dy = e.clientY - cy;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    if (d > max) { dx *= max / d; dy *= max / d; }
+    if (elKnob) elKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
+    var s2 = dx / max;
+    if (Math.abs(s2) < 0.12) s2 = 0;
+    RACE.stick = Math.max(-1, Math.min(1, s2));
+    RACE.steer = RACE.stick;
+  }
+  function stickEnd(e) {
+    if (stickPtr !== null && e && e.pointerId !== stickPtr) return;
+    stickPtr = null; RACE.stick = 0; RACE.steer = 0;
+    if (elKnob) elKnob.style.transform = "translate(0px,0px)";
+  }
+  if (elStick) {
+    elStick.addEventListener("pointerdown", function (e) {
+      e.preventDefault(); e.stopPropagation();
+      stickPtr = e.pointerId;
+      try { elStick.setPointerCapture(e.pointerId); } catch (x) {}
+      stickMove(e);
+    }, { passive: false });
+    elStick.addEventListener("pointermove", function (e) {
+      if (stickPtr !== e.pointerId) return;
+      e.preventDefault(); stickMove(e);
+    }, { passive: false });
+    elStick.addEventListener("pointerup", stickEnd);
+    elStick.addEventListener("pointercancel", stickEnd);
+    elStick.addEventListener("lostpointercapture", stickEnd);
+  }
+  function holdPad(el, key) {
+    if (!el) return;
+    el.addEventListener("pointerdown", function (e) {
+      e.preventDefault(); e.stopPropagation();
+      RACE[key] = true; el.classList.add("act");
+      try { el.setPointerCapture(e.pointerId); } catch (x) {}
+    }, { passive: false });
+    function up() { RACE[key] = false; el.classList.remove("act"); }
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("lostpointercapture", up);
+  }
+  holdPad(elGas, "gas");
+  holdPad(elBrake, "brake");
+
   function onDown(x, y) {
     Snd.unlock();
     if (G.mode === "race") {
-      RACE.steer = (x < G.W / 2) ? -1 : 1;
-      RACE.dragX = x;
-      ptr.down = true;
       return;
     }
     if (G.mode === "home" || G.mode === "lobby") return;
@@ -3840,15 +3942,12 @@
     if (Math.abs(x - G.px) > G.laneW * 0.42) steerTo(x);
   }
   function onMove(x, y) {
-    if (G.mode === "race") {
-      RACE.steer = (x < G.W / 2) ? -1 : 1;
-      return;
-    }
+    if (G.mode === "race") return;
     if (!ptr.down) return;
     ptr.moved = Math.max(ptr.moved, Math.abs(x - ptr.x));
     if (ptr.moved > 10 && G.mode === "play") steerTo(x);
   }
-  function onUp() { ptr.down = false; RACE.steer = 0; }
+  function onUp() { ptr.down = false; if (G.mode !== "race") RACE.steer = 0; }
 
   cv.addEventListener("pointerdown", function (e) {
     e.preventDefault();
