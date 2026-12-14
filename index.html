@@ -3258,6 +3258,8 @@
       r.a = -0.10 - slot * 0.085;
       r.off = (slot % 2 === 0 ? -1 : 1) * RC.track.w * 0.26;
       r.speed = 0; r.lap = 0; r.prog = 0; r.fin = 0;
+      if (!isFinite(r.off)) r.off = 0;
+      if (!isFinite(r.drift)) r.drift = 0;
       var p = rcPos(r.a, r.off); r.x = p.x; r.y = p.y;
     }
   }
@@ -3275,7 +3277,7 @@
       var v = VEHICLES[Math.min(VEHICLES.length - 1, 2 + g)];
       var c = BOT_COLS[(g + 3) % BOT_COLS.length];
       list.push({ id: guests[g].id, netId: guests[g].id, name: guests[g].name || ("RACER " + (g + 1)),
-        bot: false, remote: true, x: 0, y: 0, a: 0, off: 0, speed: 0, lap: 0, prog: 0, place: 1,
+        bot: false, remote: true, x: 0, y: 0, a: 0, off: 0, drift: 0, speed: 0, lap: 0, prog: 0, place: 1,
         colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike", maxS: raceCarSpeed(v), vname: v.name });
     }
     var want = Math.max(0, Math.min(5 - guests.length, (seats === undefined ? 5 : seats)));
@@ -3299,7 +3301,7 @@
       list.push({
         id: e.id, netId: e.id, name: isMe ? "YOU" : String(e.n || ("RACER " + (i + 1))),
         me: isMe, bot: false, remote: !isMe,
-        x: 0, y: 0, a: 0, off: 0, speed: 0, lap: 0, prog: 0, place: 1, fin: 0,
+        x: 0, y: 0, a: 0, off: 0, drift: 0, speed: 0, lap: 0, prog: 0, place: 1, fin: 0,
         colA: e.a || v.a, colB: e.b || v.b, veh: v.id, bike: !!e.bike,
         maxS: e.ms || raceCarSpeed(v), vname: e.vn || v.name
       });
@@ -3425,10 +3427,13 @@
       if (r.me) continue;
       if (!r.bot && r.tx !== undefined) {
         var k2 = Math.min(1, dt * 9);
+        if (!isFinite(r.x) || !isFinite(r.y)) { r.x = r.tx; r.y = r.ty; }
         r.x += (r.tx - r.x) * k2; r.y += (r.ty - r.y) * k2;
         r.lap = r.tlap || 0; r.prog = r.tprog || 0;
         continue;
       }
+      if (!isFinite(r.off)) r.off = 0;
+      if (!isFinite(r.drift)) r.drift = 0;
       var rs = baseSpeed() * r.maxS * (1 + 0.045 * upgRank("engine")) * (RC.boss ? 1.10 : 1) * (r.bot ? (0.97 + 0.05 * Math.sin(RC.t * 0.6 + i)) : 1);
       r.speed += (rs - r.speed) * Math.min(1, dt * 1.4);
       var rda = (r.speed * dt) / Math.max(60, t.perim / (Math.PI * 2));
@@ -3444,9 +3449,11 @@
     for (i = 0; i < RC.racers.length; i++) {
       var ra = RC.racers[i];
       if (ra.me || ra.fin) continue;
+      if (!isFinite(ra.off)) ra.off = 0;
       for (var jb = i + 1; jb < RC.racers.length; jb++) {
         var rb = RC.racers[jb];
         if (rb.me || rb.fin) continue;
+        if (!isFinite(rb.off)) rb.off = 0;
         var da2 = rb.a - ra.a;
         while (da2 > Math.PI) da2 -= 6.2832;
         while (da2 < -Math.PI) da2 += 6.2832;
