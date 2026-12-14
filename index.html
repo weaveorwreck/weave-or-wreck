@@ -1378,8 +1378,56 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     }
   }
 
+
+  /* ---------- garage showroom: its own canvas, its own renderer ---------- */
+  var SH = { renderer: null, scene: null, cam: null, raf: 0, car: null, t: 0, key: "" };
+  function showroom(canvas, opts) {
+    opts = opts || {};
+    if (!canvas) return;
+    var w = canvas.clientWidth || 320, h = canvas.clientHeight || 118;
+    if (!SH.renderer) {
+      SH.renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+      SH.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      SH.scene = new T.Scene();
+      SH.cam = new T.PerspectiveCamera(32, w / h, 0.1, 80);
+      SH.cam.position.set(3.6, 2.0, 5.0);
+      SH.cam.lookAt(0, 0.72, 0);
+      var disc = new T.Mesh(new T.CylinderGeometry(2.45, 2.6, 0.2, 44), new T.MeshLambertMaterial({ color: 0x0c1320 }));
+      disc.position.y = -0.1; SH.scene.add(disc);
+      var rimA = new T.Mesh(new T.TorusGeometry(2.46, 0.045, 6, 56), new T.MeshBasicMaterial({ color: 0x2bd8ff }));
+      rimA.rotation.x = Math.PI / 2; rimA.position.y = 0.01; SH.scene.add(rimA);
+      var rimB = new T.Mesh(new T.TorusGeometry(1.75, 0.028, 6, 44), new T.MeshBasicMaterial({ color: 0xff3fb0 }));
+      rimB.rotation.x = Math.PI / 2; rimB.position.y = 0.012; SH.scene.add(rimB);
+      SH.scene.add(new T.HemisphereLight(0xbfe6ff, 0x180a2a, 0.9));
+      var k1 = new T.DirectionalLight(0xffffff, 1.15); k1.position.set(3.2, 6, 4.2); SH.scene.add(k1);
+      var k2 = new T.DirectionalLight(0x2bd8ff, 0.85); k2.position.set(-5, 2.4, -3.2); SH.scene.add(k2);
+      var k3 = new T.DirectionalLight(0xff3fb0, 0.75); k3.position.set(0.5, 1.6, -6); SH.scene.add(k3);
+      SH.turntable = new T.Group(); SH.scene.add(SH.turntable);
+    }
+    SH.renderer.setSize(w, h, false);
+    SH.cam.aspect = w / h; SH.cam.updateProjectionMatrix();
+    var key = (opts.body || "hatch") + ":" + (opts.color || 0);
+    if (key !== SH.key) {
+      SH.key = key;
+      if (SH.car) { SH.turntable.remove(SH.car); disposeTree(SH.car); }
+      SH.car = makeCar(opts.color || 0x4deaff, 0x0a2a38, 1, opts.body || "hatch");
+      SH.car.position.set(0, 0.02, 0);
+      SH.turntable.add(SH.car);
+    }
+    if (!SH.raf) {
+      var step = function () {
+        SH.raf = requestAnimationFrame(step);
+        SH.t += 0.006;
+        SH.turntable.rotation.y = Math.sin(SH.t) * 0.6;
+        SH.renderer.render(SH.scene, SH.cam);
+      };
+      step();
+    }
+  }
+  function showroomStop() { if (SH.raf) { cancelAnimationFrame(SH.raf); SH.raf = 0; } }
+
   window.RACE3D = {
-    start: start, stop: stop, resize: resize,
+    start: start, stop: stop, resize: resize, showroom: showroom, showroomStop: showroomStop,
     state: S,
     key: function (code, down) {
       var k = String(code).toLowerCase();
@@ -2150,6 +2198,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     G.px = laneCenter(1); G.ptx = G.px; G.tilt = 0;
     elOver.classList.remove("show");
     if (elGaragePanel) elGaragePanel.classList.remove("show");
+    if (window.RACE3D && RACE3D.showroomStop) RACE3D.showroomStop();
     refreshHome();
     renderModes();
     buildThemePalette();
@@ -2748,6 +2797,16 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
     var info = document.getElementById("ginfo");
     var act = document.getElementById("gact");
     if (!cvs) return;
+    if (window.RACE3D && RACE3D.showroom) {
+      var si = selItem();
+      var sv = (si.kind === "veh" && si.item) ? si.item : vehicle();
+      var scol = vehCol(sv);
+      RACE3D.showroom(cvs, {
+        color: parseInt(String(scol.a).replace("#", ""), 16) || 0x4deaff,
+        body: (sv.type === "car" && (sv.price || 0) >= 1500) ? "coupe" : "hatch"
+      });
+      return;
+    }
     var sel = selItem();
     var c = cvs.getContext("2d");
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -5888,7 +5947,7 @@ console.warn( 'Scripts "build/three.js" and "build/three.min.js" are deprecated 
   });
   if (elHome) elHome.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   if (elGarageBtn) elGarageBtn.addEventListener("click", function (e) { e.stopPropagation(); buildGarage(); if (elHome) elHome.classList.remove("show"); elGaragePanel.classList.add("show"); });
-  if (elGclose) elGclose.addEventListener("click", function (e) { e.stopPropagation(); elGaragePanel.classList.remove("show"); if (G.mode === "home" && elHome) elHome.classList.add("show"); });
+  if (elGclose) elGclose.addEventListener("click", function (e) { e.stopPropagation(); if (window.RACE3D && RACE3D.showroomStop) RACE3D.showroomStop(); elGaragePanel.classList.remove("show"); if (G.mode === "home" && elHome) elHome.classList.add("show"); });
   var gtabv = $("gtabv"), gtabc = $("gtabc"), gtabs2 = $("gtaba"), gtabu = $("gtabu");
   if (gtabv) gtabv.addEventListener("click", function (e) { e.stopPropagation(); setGarageTab("veh"); buildLists(); drawGaragePreview(); });
   if (gtabc) gtabc.addEventListener("click", function (e) { e.stopPropagation(); setGarageTab("char"); buildLists(); drawGaragePreview(); });
