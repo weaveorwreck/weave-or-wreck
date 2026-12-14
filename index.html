@@ -698,6 +698,7 @@
   body:not(.portrait) .mrow .mtile{min-height:clamp(78px,12vh,116px);display:flex;flex-direction:column;justify-content:center;}
   /* both panels hug their content and float centred; the card is never taller than 92vh */
   #garagePanel .gcard,#garagePanel.upg .gcard{height:auto;max-height:92vh;}
+  #garagePanel.upg #upanel{grid-column:1/-1;grid-row:2/5;}
   #garagePanel .upbody{align-items:stretch;}
   #garagePanel #upprev{height:auto;min-height:0;}
 </style>
