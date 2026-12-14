@@ -8199,7 +8199,11 @@ window.GLTFLoader = GLTFLoader;
     var row = document.getElementById("mrow");
     if (!row) return;
     row.innerHTML = "";
-    for (var i = 1; i < MODES.length; i++) {
+    /* the primary tile is the 3D race: it is what a reviewer meets first */
+    var primary = MODES[0];
+    for (var pm = 0; pm < MODES.length; pm++) if (MODES[pm].race) primary = MODES[pm];
+    for (var i = 0; i < MODES.length; i++) {
+      if (MODES[i] === primary) continue;
       (function (m) {
         var b = document.createElement("button");
         b.className = "mtile open";
@@ -8215,7 +8219,7 @@ window.GLTFLoader = GLTFLoader;
       })(MODES[i]);
     }
     var pt = document.getElementById("playbtn");
-    if (pt) pt.innerHTML = "<b>" + MODES[0].name + "</b><span>" + MODES[0].sub + "</span>";
+    if (pt) pt.innerHTML = "<b>" + primary.name + "</b><span>" + primary.sub + "</span>";
   }
 
   function showHome() {
