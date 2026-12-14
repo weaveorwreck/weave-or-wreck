@@ -8314,6 +8314,8 @@ window.GLTFLoader = GLTFLoader;
     /* leaving a race from its exit button used to leave the race HUD and the touch pad on top of the menu */
     var rhHome = document.getElementById("racehud"); if (rhHome) rhHome.classList.remove("on");
     var tcHome = document.getElementById("tctrl"); if (tcHome) tcHome.classList.remove("on");
+    var barHome = document.getElementById("glbar"); if (barHome) barHome.classList.remove("on");
+    var nbHome = document.getElementById("rnitro"); if (nbHome) nbHome.style.display = "none";
     if (elHome) elHome.classList.add("show");
     checkOrient();
     hideHint();
