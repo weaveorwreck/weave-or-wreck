@@ -476,7 +476,7 @@
     font-size:9px;font-weight:800;letter-spacing:.14em;color:#9fb4d4;pointer-events:none;white-space:nowrap;}
   #orghint.show{display:block;}
   /* ---- portrait phone layout: stack instead of squeezing ---- */
-  body.portrait .mrow{flex-direction:column;gap:7px;}
+  body.portrait .mrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
   body.portrait .mtile{width:100%;}
   body.portrait .mtile span{display:block;}
   body.portrait .hbot{flex-wrap:wrap;gap:6px;}
