@@ -645,8 +645,9 @@
   @media (min-width:820px) and (min-height:621px){
     #garagePanel .gcard{width:min(1040px,94vw);max-height:92vh;}
     #gview{flex:0 0 auto;}
-    #gpreview{height:clamp(220px,40vh,360px);flex:0 0 auto;}
-    #gscroll{flex:1 1 auto;min-height:150px;}
+    #gpreview{height:clamp(180px,30vh,300px);flex:0 0 auto;}
+    #gscroll{flex:1 1 auto;min-height:140px;}
+    #garagePanel .gcard{overflow:hidden;}
     #glist{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
   }
 </style>
@@ -7268,7 +7269,7 @@ window.GLTFLoader = GLTFLoader;
     }
     SH.renderer.setSize(w, h, false);
     SH.cam.aspect = w / h;
-    var asp = w / h, dd = asp > 2.4 ? 1.6 : asp > 1.6 ? 1.32 : 1.0;
+    var asp = w / h, dd = asp > 2.4 ? 1.12 : asp > 1.6 ? 1.06 : 1.0;
     SH.cam.position.set(3.45 * dd, 1.72 * dd, -3.85 * dd);
     SH.cam.lookAt(0, 0.50, 0.08);
     SH.cam.updateProjectionMatrix();
