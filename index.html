@@ -690,6 +690,13 @@
   #upprev{width:100%;height:auto;min-height:clamp(170px,26vh,300px);}
   .upbody{align-items:stretch;gap:clamp(10px,2vh,18px);}
   .hbot{padding-top:4px;}
+
+  /* landscape: the tiles grow to fill the panel instead of leaving a hole under them */
+  body:not(.portrait) .hmid{justify-content:stretch;}
+  body:not(.portrait) .hmid > .mtile,body:not(.portrait) .hmid > .mrow{flex:1 1 0;min-height:0;}
+  body:not(.portrait) .mrow{flex-direction:column;}
+  body:not(.portrait) .mrow .mtile{flex:1 1 0;display:flex;flex-direction:column;justify-content:center;}
+  body:not(.portrait) .mtile.live{display:flex;flex-direction:column;justify-content:center;}
 </style>
 </head>
 <body>
