@@ -2656,8 +2656,8 @@
      line, forward is -y, so the camera only slides the world under the car */
   function roadGeom() {
     var W = G.W, H = G.H;
-    var rw = Math.min(W * (W > H ? 0.56 : 0.70), H * 1.05, 560);
-    var lanes = rw > 330 ? 4 : 3;
+    var rw = W > H ? Math.min(W * 0.92, H * 1.72, 1400) : Math.min(W * 0.70, H * 1.05, 560);
+    var lanes = rw > 900 ? 5 : (rw > 620 ? 5 : (rw > 330 ? 4 : 3));
     return { w: rw, lanes: lanes, laneW: rw / lanes };
   }
   function laneX(i) { var r = RACE.road || roadGeom(); return -r.w / 2 + r.laneW * (i + 0.5); }
@@ -2682,7 +2682,7 @@
       id: "b" + i, name: BOT_NAMES[i % BOT_NAMES.length], bot: true,
       x: 0, y: 0, a: -Math.PI / 2, speed: 0, dist: 0, place: 1, fin: 0, lane: i % 3,
       colA: c[0], colB: c[1], veh: v.id, bike: v.type === "bike",
-      maxS: raceCarSpeed(v) * (0.94 + rnd() * 0.10), vname: v.name
+      maxS: raceCarSpeed(vehicle()) * (1.00 + rnd() * 0.08), vname: v.name
     };
   }
   function raceRacerGuest(g, i) {
@@ -2720,7 +2720,7 @@
     /* the road is already busy when the lights go out, not empty for the first few seconds */
     for (var si = 0; si < RACE.road.lanes; si++) {
       var sy = -(G.H * (0.30 + 0.42 * si)) - rand(0, G.H * 0.12);
-      var sw = Math.min(G.W, G.H) * 0.058;
+      var sw = RACE.road.laneW * 0.26;
       var sc = BOT_COLS[randi(0, BOT_COLS.length - 1)];
       RACE.traffic.push({
         x: laneX(si), y: sy, w: sw, h: sw * 1.95, onc: false,
@@ -2804,7 +2804,7 @@
   function spawnTraffic() {
     var r = RACE.road, me = RACE.racers[RACE.me];
     var lane = Math.floor(rnd() * r.lanes);
-    var w = Math.min(G.W, G.H) * 0.058, h = w * 1.95;
+    var w = r.laneW * 0.26, h = w * 1.95;
     var cols = BOT_COLS[Math.floor(rnd() * BOT_COLS.length)];
     /* most traffic runs the same way and gets overtaken; some comes at you */
     var onc = rnd() < 0.34;
@@ -2866,7 +2866,7 @@
     }
 
     if (RACE.invuln > 0) RACE.invuln -= dt;
-    var cw = Math.min(G.W, G.H) * 0.055, ch = cw * 1.9;
+    var cw = RACE.road.laneW * 0.24, ch = cw * 1.9;
 
     /* traffic: oncoming cars, so the closing speed is the two speeds added */
     RACE.spawnT -= dt;
@@ -3400,6 +3400,34 @@
       if (r.lap >= RC.laps && !r.fin) r.fin = RC.t;
     }
 
+    /* no two rivals occupy the same patch of road: they slide apart, they do not merge */
+    var sepW = t.w * 0.135, sepA = 0.055;
+    for (i = 0; i < RC.racers.length; i++) {
+      var ra = RC.racers[i];
+      if (ra.me || ra.fin) continue;
+      for (var jb = i + 1; jb < RC.racers.length; jb++) {
+        var rb = RC.racers[jb];
+        if (rb.me || rb.fin) continue;
+        var da2 = rb.a - ra.a;
+        while (da2 > Math.PI) da2 -= 6.2832;
+        while (da2 < -Math.PI) da2 += 6.2832;
+        if (Math.abs(da2) >= sepA) continue;
+        var doff = rb.off - ra.off;
+        if (Math.abs(doff) >= sepW) continue;
+        var need = sepW - Math.abs(doff), dir2 = doff >= 0 ? 1 : -1;
+        ra.off = clamp(ra.off - dir2 * need * 0.5, -maxOff, maxOff);
+        rb.off = clamp(rb.off + dir2 * need * 0.5, -maxOff, maxOff);
+        /* only when both are already against the edge does the one behind wait */
+        if (Math.abs(rb.off - ra.off) < sepW * 0.9) {
+          var back2 = da2 >= 0 ? rb : ra;
+          back2.a -= 0.0015;
+          if (back2.a < 0) back2.a += 6.2832;
+        }
+        var pa2 = rcPos(ra.a, ra.off); ra.x = pa2.x; ra.y = pa2.y;
+        var pb2 = rcPos(rb.a, rb.off); rb.x = pb2.x; rb.y = pb2.y;
+      }
+    }
+
     /* places by laps and angle */
     var order = RC.racers.slice().sort(function (a, b) {
       if (a.fin && b.fin) return a.fin - b.fin;
@@ -3480,39 +3508,68 @@
   }
 
   function rcDrawObstacle(o, x, y) {
-    var t = RC.t, s = RC.track.w * 0.11;
+    var s = RC.track.w * 0.11;
     ctx.save();
     ctx.translate(x, y);
+    /* a shadow so it sits on the tarmac instead of floating like a pickup */
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath(); ctx.ellipse(0, s * 0.26, s * 1.0, s * 0.46, 0, 0, 6.283); ctx.fill();
+
     if (o.kind === "hammer") {
       var sw = Math.sin(RC.t * 2.2 + o.ph) * 0.7;
       ctx.rotate(sw);
-      ctx.fillStyle = "#8f9bb5";
-      ctx.fillRect(-3, 0, 6, s * 1.5);
-      ctx.fillStyle = "#ff5a7a";
-      ctx.fillRect(-s * 0.7, s * 1.3, s * 1.4, s * 0.9);
+      ctx.fillStyle = "#6f7c96";
+      ctx.fillRect(-4, 0, 8, s * 1.5);
+      ctx.fillStyle = "#ff3b57";
+      ctx.fillRect(-s * 0.78, s * 1.28, s * 1.56, s * 0.86);
+      ctx.fillStyle = "#b81f38";
+      for (var hi = 0; hi < 4; hi++) ctx.fillRect(-s * 0.78 + hi * s * 0.42, s * 1.28, s * 0.16, s * 0.86);
     } else if (o.kind === "roller") {
-      ctx.rotate(RC.t * 3 + o.ph);
-      ctx.fillStyle = "#b6c2d8";
-      for (var i = 0; i < 8; i++) {
-        ctx.save(); ctx.rotate(i * Math.PI / 4);
-        ctx.fillRect(-2, -s * 0.8, 4, s * 0.5); ctx.restore();
+      /* a spiked drum: the spikes are on the silhouette, so it reads as danger */
+      ctx.save();
+      ctx.rotate(RC.t * 2.2 + o.ph);
+      var n = 10;
+      for (var i = 0; i < n; i++) {
+        ctx.save(); ctx.rotate(i * 6.283 / n);
+        ctx.fillStyle = i % 2 ? "#e6edf9" : "#b9c6de";
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.17, -s * 0.50);
+        ctx.lineTo(0, -s * 1.06);
+        ctx.lineTo(s * 0.17, -s * 0.50);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
       }
-      ctx.fillStyle = "#ffb02e";
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.5, 0, 6.283); ctx.fill();
-    } else if (o.kind === "crate") {
-      ctx.fillStyle = "#8a5a2b";
-      ctx.fillRect(-s * 0.7, -s * 0.7, s * 1.4, s * 1.4);
-      ctx.strokeStyle = "#c98f4a"; ctx.lineWidth = 3;
-      ctx.strokeRect(-s * 0.7, -s * 0.7, s * 1.4, s * 1.4);
-    } else if (o.kind === "barrel") {
-      ctx.fillStyle = "#e0492e";
+      ctx.fillStyle = "#333c53";
       ctx.beginPath(); ctx.arc(0, 0, s * 0.62, 0, 6.283); ctx.fill();
-      ctx.fillStyle = "#ffd24a";
-      ctx.fillRect(-s * 0.62, -s * 0.16, s * 1.24, s * 0.32);
+      ctx.strokeStyle = "#8794b0"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = "#ff3b57";
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.26, 0, 6.283); ctx.fill();
+      ctx.restore();
+    } else if (o.kind === "crate") {
+      ctx.fillStyle = "#7d4d24";
+      ctx.fillRect(-s * 0.72, -s * 0.72, s * 1.44, s * 1.44);
+      ctx.strokeStyle = "#c98f4a"; ctx.lineWidth = 4;
+      ctx.strokeRect(-s * 0.72, -s * 0.72, s * 1.44, s * 1.44);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.72, -s * 0.72); ctx.lineTo(s * 0.72, s * 0.72);
+      ctx.moveTo(s * 0.72, -s * 0.72); ctx.lineTo(-s * 0.72, s * 0.72);
+      ctx.stroke();
+    } else if (o.kind === "barrel") {
+      ctx.fillStyle = "#c8321c";
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.64, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = "#6f1a10"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.64, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
+      ctx.fillRect(-s * 0.64, -s * 0.15, s * 1.28, s * 0.30);
+      ctx.fillStyle = "#e6edf9";
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.20, 0, 6.283); ctx.fill();
     } else {
       /* a spinning fan inside a tube */
-      ctx.fillStyle = "rgba(120,220,255,0.16)";
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.95, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "rgba(8,14,26,0.75)";
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.98, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = "#5d6b88"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.98, 0, 6.283); ctx.stroke();
+      ctx.save();
       ctx.rotate(RC.t * 5 + o.ph);
       ctx.fillStyle = "#9fe8ff";
       for (var k = 0; k < 4; k++) {
@@ -3520,6 +3577,7 @@
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 0.4, -s * 0.3, 0, -s * 0.85); ctx.quadraticCurveTo(-s * 0.25, -s * 0.3, 0, 0); ctx.fill();
         ctx.restore();
       }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -4702,7 +4760,17 @@
 
   function render() {
     if (G.mode === "race") { drawRace(); return; }
-    if (G.mode === "rcrace") { rcDraw(); return; }
+    if (G.mode === "rcrace") {
+      rcDraw();
+      var hy = Math.round(Math.min(76, G.H * 0.16));
+      var hg = ctx.createLinearGradient(0, 0, 0, hy);
+      hg.addColorStop(0, "rgba(5,7,15,0.96)");
+      hg.addColorStop(0.65, "rgba(5,7,15,0.72)");
+      hg.addColorStop(1, "rgba(5,7,15,0)");
+      ctx.fillStyle = hg;
+      ctx.fillRect(0, 0, G.W, hy);
+      return;
+    }
     var sx = 0, sy = 0;
     if (G.shake > 0.2) { sx = rand(-G.shake, G.shake); sy = rand(-G.shake, G.shake); }
     ctx.save();
