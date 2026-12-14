@@ -599,6 +599,28 @@
   }
   .gcard{background:linear-gradient(180deg,rgba(26,37,58,.99),rgba(15,23,38,.99)) !important;}
   .gtabs button{font-size:clamp(8px,1.6vh,10px);letter-spacing:.06em;padding:8px 3px;}
+
+  /* landscape home: the panel uses the screen - brand and level left, big mode cards right */
+  body:not(.portrait) .hpanel{
+    max-width:min(1220px,97vw);max-height:calc(100vh - 16px);
+    display:grid;grid-template-columns:minmax(230px,.85fr) minmax(360px,1.55fr);
+    grid-template-rows:auto auto 1fr auto auto;gap:6px 22px;padding:16px 22px;overflow:hidden;}
+  body:not(.portrait) .htop{grid-column:1;grid-row:1;}
+  body:not(.portrait) .hbrand{grid-column:1;grid-row:2;margin-top:2px;}
+  body:not(.portrait) .hbrand b{font-size:clamp(24px,5.2vh,44px);}
+  body:not(.portrait) .hmid{grid-column:2;grid-row:1 / span 3;flex-direction:column;justify-content:center;gap:12px;padding:0;}
+  body:not(.portrait) .hmid .mtile.live{flex:0 0 auto;padding:24px 20px;}
+  body:not(.portrait) .hmid .mtile.live b{font-size:clamp(18px,3.4vh,26px);letter-spacing:.16em;}
+  body:not(.portrait) .hmid .mtile.live span{font-size:10.5px;margin-top:6px;}
+  body:not(.portrait) .mrow{display:flex;}
+  body:not(.portrait) .mrow .mtile{flex:1 1 0;padding:20px 18px;border-radius:16px;}
+  body:not(.portrait) .mrow .mtile b{font-size:clamp(15px,2.8vh,21px);letter-spacing:.14em;}
+  body:not(.portrait) .mrow .mtile span{font-size:10px;margin-top:6px;}
+  body:not(.portrait) .mrow .mtile .lk{top:12px;right:14px;bottom:auto;font-size:9px;}
+  body:not(.portrait) #hnext{grid-column:1;grid-row:3;align-self:end;white-space:normal;}
+  body:not(.portrait) .hbot{grid-column:1 / span 2;grid-row:4;margin-top:4px;}
+  body:not(.portrait) .hfoot{grid-column:1 / span 2;grid-row:5;flex-direction:row;align-items:center;justify-content:space-between;margin-top:2px;}
+  body:not(.portrait) #hprev{width:190px;height:96px;}
 </style>
 </head>
 <body>
@@ -1071,11 +1093,11 @@
   var VEHICLES = [
     { id: "hatch",   name: "Street Hatch", type: "car",  price: 0,    lvl: 1, a: "#4deaff", b: "#0a6d8a", wf: 0.60, speed: 1.00, steer: 1.00, hit: 0.74 },
     { id: "scoot",   name: "Starter Bike", type: "bike", price: 0,    lvl: 1, a: "#9fb4d8", b: "#33415e", wf: 0.42, speed: 1.04, steer: 1.22, hit: 0.96 },
-    { id: "courier", name: "Courier Bike", type: "bike", price: 450,  lvl: 2, a: "#b4ff5c", b: "#2f6b12", wf: 0.40, speed: 1.10, steer: 1.28, hit: 0.98 },
-    { id: "cab",     name: "Night Cab",    type: "car",  price: 1500, lvl: 3, a: "#ffcf5e", b: "#7d5200", wf: 0.64, speed: 0.95, steer: 0.90, hit: 0.70 },
-    { id: "sport",   name: "Sport Bike",   type: "bike", price: 3000, lvl: 4, a: "#ff6aa8", b: "#7c1140", wf: 0.38, speed: 1.20, steer: 1.38, hit: 1.00 },
-    { id: "muscle",  name: "Muscle Car",   type: "car",  price: 5000, lvl: 5, a: "#ff7a45", b: "#8d2a1c", wf: 0.66, speed: 1.05, steer: 0.95, hit: 0.72 },
-    { id: "hyper",   name: "Hyperbike",    type: "bike", price: 9000, lvl: 6, a: "#eaf6ff", b: "#5a6a8a", wf: 0.36, speed: 1.30, steer: 1.45, hit: 1.04 }
+    { id: "courier", name: "Courier Bike", type: "bike", price: 450,  lvl: 3, a: "#b4ff5c", b: "#2f6b12", wf: 0.40, speed: 1.10, steer: 1.28, hit: 0.98 },
+    { id: "cab",     name: "Night Cab",    type: "car",  price: 1500, lvl: 5, a: "#ffcf5e", b: "#7d5200", wf: 0.64, speed: 0.95, steer: 0.90, hit: 0.70 },
+    { id: "sport",   name: "Sport Bike",   type: "bike", price: 3000, lvl: 7, a: "#ff6aa8", b: "#7c1140", wf: 0.38, speed: 1.20, steer: 1.38, hit: 1.00 },
+    { id: "muscle",  name: "Muscle Car",   type: "car",  price: 5000, lvl: 9, a: "#ff7a45", b: "#8d2a1c", wf: 0.66, speed: 1.05, steer: 0.95, hit: 0.72 },
+    { id: "hyper",   name: "Hyperbike",    type: "bike", price: 9000, lvl: 12, a: "#eaf6ff", b: "#5a6a8a", wf: 0.36, speed: 1.30, steer: 1.45, hit: 1.04 }
   ];
   var BOOSTERS = [
     { id: "shield", name: "Shield", price: 400, blurb: "Absorbs one crash per run" },
@@ -1163,7 +1185,7 @@
   }
   function wornAcc() { return accById(SAVE.acc); }
   function ownsAcc(id) { return (SAVE.accs || []).indexOf(id) >= 0; }
-  var LEVELS = [0, 250, 700, 1400, 2400, 3800, 5600, 7800];
+  var LEVELS = [0, 300, 900, 1800, 3000, 4500, 6400, 8600, 11200, 14200, 17600, 21400, 25600];
   var MILESTONES = [500, 1500, 3000, 5000, 8000, 12000];
   var MILESTONE_COINS = [40, 90, 150, 250, 400, 600];
   var COIN_BOOST_SECS = 15;
@@ -3518,7 +3540,7 @@
     var cash = [400, 300, 240, 190, 150, 120, 100, 80][Math.min(7, place - 1)];
     if (RC.boss) cash = Math.round(cash * 1.6);
     SAVE.coins += cash;
-    SAVE.xp = (SAVE.xp || 0) + 70 + Math.max(0, 6 - place) * 30;
+    SAVE.xp = (SAVE.xp || 0) + 70 + Math.max(0, 6 - place) * 30 + (RC.level || 1) * 20;
     SAVE.runs = (SAVE.runs || 0) + 1;
     if (RC.level >= (SAVE.rlvl || 1)) SAVE.rlvl = RC.level + 1;
     SAVE.save();
@@ -3766,11 +3788,16 @@
       ctx.save();
       ctx.translate(r.x, r.y);
       ctx.rotate(rcTan(r.a) + Math.PI / 2);
-      if (r.me && RC.invuln > 0) ctx.globalAlpha = 0.5 + 0.4 * Math.sin(RC.t * 26);
       if (r.bike) drawBike(cw * 0.8, ch, vehById(r.veh) || vehicle(), { a: r.colA, b: r.colB });
       else drawCarBody(0, 0, cw, ch, r.colA, r.colB, { player: !!r.me });
       if (r.me) {
         drawChar(cw, ch, currentChar(), "car");
+        if (RC.invuln > 0) {
+          ctx.globalAlpha = 0.20 + 0.42 * Math.abs(Math.sin(RC.t * 15));
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.ellipse(0, 0, cw * 0.92, ch * 0.66, 0, 0, 6.283); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
         if (RC.shield > 0) {
           ctx.strokeStyle = "rgba(90,200,255,0.85)";
           ctx.lineWidth = 4;
