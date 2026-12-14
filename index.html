@@ -11026,59 +11026,47 @@ window.GLTFLoader = GLTFLoader;
 
   function drawScenery() {
     if (G.roadX < 40) return;
-    var TH = themeById(SAVE.theme);
-    var grassA = mixHex("#4f9a52", TH.bg1, 0.40);
-    var grassB = mixHex("#5aa85c", TH.bg1, 0.28);
-    var leafA = mixHex("#6ecb72", TH.bg1, 0.10);
-    var leafB = mixHex("#43a04d", TH.bg1, 0.16);
-    var trunk = mixHex("#7a5630", TH.bg1, 0.28);
-    var dirt = mixHex("#8a7350", TH.bg1, 0.42);
-
-    /* mown grass either side of the road */
-    ctx.fillStyle = grassA;
+    /* dark city ground either side, with slow bands of shadow */
+    ctx.fillStyle = "#0b0a14";
     ctx.fillRect(0, 0, G.roadX, G.H);
     ctx.fillRect(G.roadX + G.roadW, 0, G.W - G.roadX - G.roadW, G.H);
-    var band = 84, boff = scrollPx % (band * 2);
-    ctx.fillStyle = grassB;
-    for (var by = -band * 2 + boff; by < G.H + band * 2; by += band * 2) {
-      ctx.fillRect(0, by, G.roadX, band);
-      ctx.fillRect(G.roadX + G.roadW, by, G.W - G.roadX - G.roadW, band);
+    var band2 = 110, boff2 = scrollPx % (band2 * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.025)";
+    for (var by2 = -band2 * 2 + boff2; by2 < G.H + band2 * 2; by2 += band2 * 2) {
+      ctx.fillRect(0, by2, G.roadX, band2);
+      ctx.fillRect(G.roadX + G.roadW, by2, G.W - G.roadX - G.roadW, band2);
     }
-    /* dirt shoulder right at the road edge */
-    ctx.fillStyle = dirt;
-    ctx.fillRect(G.roadX - 9, 0, 9, G.H);
-    ctx.fillRect(G.roadX + G.roadW, 0, 9, G.H);
+    /* kerb strip at the road edge */
+    ctx.fillStyle = "#171a26";
+    ctx.fillRect(G.roadX - 10, 0, 10, G.H);
+    ctx.fillRect(G.roadX + G.roadW, 0, 10, G.H);
 
-    /* trees and bushes scrolling past on both verges */
-    var gap = 132, off = scrollPx % gap, base = Math.floor(scrollPx / gap);
+    /* the same dark towers with lit windows that line the 3D road */
+    var gap = 150, off = scrollPx % gap, base = Math.floor(scrollPx / gap);
     var rows = Math.ceil(G.H / gap) + 2;
     for (var i = -1; i < rows; i++) {
       var idx = base + i, y = i * gap - off;
       for (var side = 0; side < 2; side++) {
-        var seed = Math.abs((idx * 53 + side * 191) % 977);
-        var vergeW = G.roadX - 10;
-        if (vergeW < 24) continue;
-        var tw = Math.min(vergeW * (1.35 + (seed % 40) / 90), 96);
-        var tx = side === 0 ? (G.roadX - 13 - tw * 0.5) : (G.roadX + G.roadW + 13 + tw * 0.5);
-        var cy = y + gap * 0.5;
-        if (seed % 5 === 0) {
-          ctx.fillStyle = leafB;
-          ctx.beginPath();
-          ctx.arc(tx, cy, tw * 0.20, 0, 6.283);
-          ctx.arc(tx - tw * 0.16, cy + tw * 0.06, tw * 0.15, 0, 6.283);
-          ctx.arc(tx + tw * 0.17, cy + tw * 0.05, tw * 0.14, 0, 6.283);
-          ctx.fill();
-        } else {
-          ctx.fillStyle = trunk;
-          ctx.fillRect(tx - tw * 0.055, cy, tw * 0.11, tw * 0.34);
-          ctx.fillStyle = leafB;
-          ctx.beginPath(); ctx.arc(tx, cy - tw * 0.05, tw * 0.30, 0, 6.283); ctx.fill();
-          ctx.fillStyle = leafA;
-          ctx.beginPath();
-          ctx.arc(tx - tw * 0.16, cy - tw * 0.02, tw * 0.20, 0, 6.283);
-          ctx.arc(tx + tw * 0.17, cy - tw * 0.06, tw * 0.19, 0, 6.283);
-          ctx.arc(tx + tw * 0.02, cy - tw * 0.20, tw * 0.19, 0, 6.283);
-          ctx.fill();
+        var seed = Math.abs((idx * 71 + side * 233) % 991);
+        var vergeW = G.roadX - 12;
+        if (vergeW < 26) continue;
+        var bw = Math.min(vergeW * (0.72 + (seed % 37) / 70), 118);
+        var bh = gap * (0.72 + ((seed >> 3) % 23) / 30);
+        var bx = side === 0 ? (G.roadX - 16 - bw) : (G.roadX + G.roadW + 16);
+        var byy = y + gap * 0.35 - bh;
+        ctx.fillStyle = (seed % 3 === 0) ? "#160b22" : "#100814";
+        ctx.fillRect(bx, byy, bw, bh);
+        ctx.fillStyle = "rgba(120,60,110,0.5)";
+        ctx.fillRect(bx, byy, bw, 2);
+        var cols = Math.max(2, Math.floor(bw / 20)), rws = Math.max(3, Math.floor(bh / 26));
+        for (var cxi = 0; cxi < cols; cxi++) {
+          for (var ryi = 0; ryi < rws; ryi++) {
+            var wseed = Math.abs((seed + cxi * 37 + ryi * 91) % 100);
+            if (wseed > 26) continue;
+            ctx.fillStyle = (wseed % 5 === 0) ? "rgba(49,230,255,0.55)" : ((wseed % 3 === 0) ? "rgba(255,63,176,0.45)" : "rgba(255,210,120,0.5)");
+            ctx.fillRect(bx + 6 + cxi * (bw - 12) / cols, byy + 8 + ryi * (bh - 12) / rws,
+              Math.max(2, bw / cols * 0.34), Math.max(2, bh / rws * 0.28));
+          }
         }
       }
     }
@@ -11140,23 +11128,34 @@ window.GLTFLoader = GLTFLoader;
   }
 
   function drawRoad() {
-    ctx.fillStyle = bgGrad;
+    /* the same night sky as the 3D race: violet top, magenta horizon */
+    var sky2 = ctx.createLinearGradient(0, 0, 0, G.H);
+    sky2.addColorStop(0, "#2c0a1c");
+    sky2.addColorStop(0.42, "#521231");
+    sky2.addColorStop(0.72, "#2e0c20");
+    sky2.addColorStop(1, "#0c0509");
+    ctx.fillStyle = sky2;
     ctx.fillRect(0, 0, G.W, G.H);
     drawScenery();
 
     /* asphalt */
     var TH = themeById(SAVE.theme);
     var g = ctx.createLinearGradient(G.roadX, 0, G.roadX + G.roadW, 0);
-    g.addColorStop(0, TH.as1);
-    g.addColorStop(0.5, TH.as2);
-    g.addColorStop(1, TH.as1);
+    g.addColorStop(0, "#141a29");
+    g.addColorStop(0.5, "#1c2437");
+    g.addColorStop(1, "#141a29");
     ctx.fillStyle = g;
     ctx.fillRect(G.roadX, 0, G.roadW, G.H);
 
-    /* solid yellow edge lines, the way the reference road reads */
-    ctx.fillStyle = "#f2d64a";
-    ctx.fillRect(G.roadX + 3, 0, 5, G.H);
-    ctx.fillRect(G.roadX + G.roadW - 8, 0, 5, G.H);
+    /* neon-edged borders: cyan on the left, magenta on the right, with a soft spill onto the shoulder */
+    ctx.fillStyle = "rgba(49,230,255,0.16)";
+    ctx.fillRect(G.roadX - 9, 0, 9, G.H);
+    ctx.fillStyle = "rgba(255,63,176,0.16)";
+    ctx.fillRect(G.roadX + G.roadW, 0, 9, G.H);
+    ctx.fillStyle = "rgba(49,230,255,0.92)";
+    ctx.fillRect(G.roadX, 0, 3, G.H);
+    ctx.fillStyle = "rgba(255,63,176,0.92)";
+    ctx.fillRect(G.roadX + G.roadW - 3, 0, 3, G.H);
 
     /* lane dashes */
     var dash = 40, gapd = 46, period = dash + gapd, off = scrollPx % period;
@@ -11167,6 +11166,14 @@ window.GLTFLoader = GLTFLoader;
         ctx.fillRect(lx, yy, 5, dash);
       }
     }
+
+    /* horizon haze: the race sky bleeds over the rooftops and the far road */
+    var haze = ctx.createLinearGradient(0, 0, 0, G.H * 0.46);
+    haze.addColorStop(0, "rgba(82,18,49,0.60)");
+    haze.addColorStop(0.55, "rgba(82,18,49,0.22)");
+    haze.addColorStop(1, "rgba(82,18,49,0)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, G.W, G.H * 0.46);
 
     /* speed streaks at the edges when fast */
     var spd = curSpeed() / (baseSpeed() * 2.2);
@@ -11488,6 +11495,14 @@ window.GLTFLoader = GLTFLoader;
     ctx.save();
     ctx.translate(G.px, G.py);
     ctx.rotate(G.tilt * 0.5);
+
+    /* the cyan pool the 3D race puts under every car */
+    var pool = ctx.createRadialGradient(0, h * 0.08, 2, 0, h * 0.08, w * 0.95);
+    pool.addColorStop(0, "rgba(90,230,255,0.30)");
+    pool.addColorStop(0.55, "rgba(60,200,255,0.13)");
+    pool.addColorStop(1, "rgba(40,160,255,0)");
+    ctx.fillStyle = pool;
+    ctx.beginPath(); ctx.ellipse(0, h * 0.08, w * 0.95, h * 0.62, 0, 0, 6.283); ctx.fill();
 
     ctx.globalCompositeOperation = "lighter";
     var lg = ctx.createLinearGradient(0, -h * 0.42, 0, -h * 1.5);
