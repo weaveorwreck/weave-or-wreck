@@ -11054,7 +11054,7 @@ window.GLTFLoader = GLTFLoader;
         var bh = gap * (0.72 + ((seed >> 3) % 23) / 30);
         var bx = side === 0 ? (G.roadX - 16 - bw) : (G.roadX + G.roadW + 16);
         var byy = y + gap * 0.35 - bh;
-        ctx.fillStyle = (seed % 3 === 0) ? "#160b22" : "#100814";
+        ctx.fillStyle = (seed % 3 === 0) ? "#1c0e28" : "#150a1d";
         ctx.fillRect(bx, byy, bw, bh);
         ctx.fillStyle = "rgba(120,60,110,0.5)";
         ctx.fillRect(bx, byy, bw, 2);
@@ -11169,8 +11169,8 @@ window.GLTFLoader = GLTFLoader;
 
     /* horizon haze: the race sky bleeds over the rooftops and the far road */
     var haze = ctx.createLinearGradient(0, 0, 0, G.H * 0.46);
-    haze.addColorStop(0, "rgba(82,18,49,0.60)");
-    haze.addColorStop(0.55, "rgba(82,18,49,0.22)");
+    haze.addColorStop(0, "rgba(142,32,76,0.80)");
+    haze.addColorStop(0.55, "rgba(120,26,64,0.34)");
     haze.addColorStop(1, "rgba(82,18,49,0)");
     ctx.fillStyle = haze;
     ctx.fillRect(0, 0, G.W, G.H * 0.46);
