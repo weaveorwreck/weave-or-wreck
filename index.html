@@ -7076,6 +7076,7 @@ window.GLTFLoader = GLTFLoader;
     S.dist = 0; S.speed = 0; S.off = laneX(1); S.t = 0; S.done = false;
     S.boostT = 0; S.nitroT = 0; S.shieldT = 0; S.hitT = 0; S.shake = 0; S.nitroCharges = 0; S.coins = 0; S.started = false;
     S.maxSpeed = opts.maxSpeed || 52;
+    S.tune = opts.tune || { steer: 1, accel: 1, grip: 1, armor: 0 };
     S.onHud = opts.onHud || null;
     S.onFinish = opts.onFinish || null;
     var canvas = document.getElementById("gl");
@@ -7164,7 +7165,7 @@ window.GLTFLoader = GLTFLoader;
     if (gas && !S.started) S.started = true;   /* the field holds until the player moves, so the grid is there to see */
     var target = gas ? S.maxSpeed * (S.boostT > 0 ? 1.9 : 1) * (S.nitroT > 0 ? 1.55 : 1) : 0;
     if (S.hitT > 0) target *= 0.4;
-    S.speed += (target - S.speed) * Math.min(1, dt * (S.speed < target ? 0.6 : 1.8));
+    S.speed += (target - S.speed) * Math.min(1, dt * (S.speed < target ? 0.6 * (S.tune.accel || 1) : 1.8));
     if (S.boostT > 0) S.boostT -= dt;
     if (S.nitroT > 0) S.nitroT -= dt;
     if (S.shieldT > 0) S.shieldT -= dt;
@@ -7173,7 +7174,7 @@ window.GLTFLoader = GLTFLoader;
 
     var steerIn = ((S.keys.left || S.keys.a) ? -1 : 0) + ((S.keys.right || S.keys.d) ? 1 : 0) + S.touchSteer;
     steerIn = Math.max(-1, Math.min(1, steerIn));
-    S.off = Math.max(-HALF + 1, Math.min(HALF - 1, S.off + steerIn * 12 * dt));
+    S.off = Math.max(-HALF + 1, Math.min(HALF - 1, S.off + steerIn * 12 * (S.tune.steer || 1) * dt));
     if (!S.done) S.dist += S.speed * dt;
     S.me.position.x += (S.off - S.me.position.x) * Math.min(1, dt * 10);
     S.me.position.z = -S.dist;
@@ -7191,7 +7192,7 @@ window.GLTFLoader = GLTFLoader;
       dz = h.position.z + S.dist;
       if (Math.abs(dz) < 3.0 && Math.abs(h.userData.off - S.off) < 1.9 && S.hitT <= 0 && !S.done) {
         if (S.shieldT > 0) { S.shieldT = 0; S.hitT = 0.5; }
-        else { S.hitT = 0.9; S.shake = 1; S.speed *= 0.45; if (S.onHud) S.onHud({ hit: true }); }
+        else { S.hitT = 0.9; S.shake = 1; S.speed *= Math.min(0.78, 0.45 + 0.03 * (S.tune.armor || 0)); if (S.onHud) S.onHud({ hit: true }); }
       }
     }
     for (i = 0; i < S.pads.length; i++) {
@@ -10220,7 +10221,9 @@ window.GLTFLoader = GLTFLoader;
     raceControls(true);
     Snd.startEngine();
     CG.gameplayStart();
-    RACE3D.start({ stage: stage, maxSpeed: maxSpeed, color: colHex, body: (v.type === "car" && (v.price || 0) >= 1500) ? "coupe" : "hatch", onHud: race3dHud, onFinish: race3dFinish });
+    RACE3D.start({ stage: stage, maxSpeed: maxSpeed, color: colHex, body: (v.type === "car" && (v.price || 0) >= 1500) ? "coupe" : "hatch",
+      tune: { steer: 1 + 0.07 * upgRank("tyres"), accel: 1 + 0.10 * upgRank("turbo"), grip: 1 + 0.05 * upgRank("susp"), armor: upgRank("body") },
+      onHud: race3dHud, onFinish: race3dFinish });
   }
 
   function rcHud() {
