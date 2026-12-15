@@ -6995,6 +6995,12 @@ window.TRK = (function () {
         n.material = n.material.clone();
         n.material.color.setHex(color);
       }
+      /* the detailed model's rear is mostly carbon and trim; carry a darkened body colour
+         into it so the back of the car still reads as the car at chase distance */
+      if (n.isMesh && n.material && n.material.name === "carbon") {
+        n.material = n.material.clone();
+        n.material.color.setHex(color).multiplyScalar(0.62);
+      }
       if (/^wheel_(fl|fr|rl|rr)$/.test(n.name)) {
         n.userData.bx = n.rotation.x; n.userData.by = n.rotation.y; n.userData.bz = n.rotation.z;
         wheels.push(n);
@@ -7379,6 +7385,27 @@ window.TRK = (function () {
       R.scene = new T.Scene();
       R.scene.fog = new T.Fog(HORIZON, 60, 300);
       R.cam = new T.PerspectiveCamera(62, 1, 0.1, 900);
+      /* a generated sky environment: without one, metal paint and clearcoat render almost black.
+         Two bright bands stand in for the neon so reflections have something to catch. */
+      (function envMap() {
+        var ec2 = document.createElement("canvas"); ec2.width = 128; ec2.height = 64;
+        var g2 = ec2.getContext("2d");
+        var lg = g2.createLinearGradient(0, 0, 0, 64);
+        lg.addColorStop(0, "#9dc0ea"); lg.addColorStop(0.42, "#44567a");
+        lg.addColorStop(0.56, "#232b40"); lg.addColorStop(1, "#0a0c14");
+        g2.fillStyle = lg; g2.fillRect(0, 0, 128, 64);
+        g2.fillStyle = "rgba(130,240,255,0.9)"; g2.fillRect(8, 18, 44, 5);
+        g2.fillStyle = "rgba(255,130,220,0.8)"; g2.fillRect(70, 22, 40, 5);
+        g2.fillStyle = "rgba(255,225,150,0.55)"; g2.fillRect(30, 30, 70, 3);
+        var et = new T.CanvasTexture(ec2);
+        et.mapping = T.EquirectangularReflectionMapping;
+        try {
+          var pg = new T.PMREMGenerator(R.renderer);
+          R.scene.environment = pg.fromEquirectangular(et).texture;
+          pg.dispose();
+        } catch (e) { R.scene.environment = et; }
+        et.dispose();
+      })();
       R.clock = new T.Clock();
     }
     buildWorld();
