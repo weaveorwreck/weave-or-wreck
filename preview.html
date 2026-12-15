@@ -10466,8 +10466,9 @@ window.GLTFLoader = GLTFLoader;
     if (stg) { stg.textContent = bossRace ? "BOSS \u00b7 VOLT" : "STAGE " + stage + " / 3"; stg.className = "rpill" + (bossRace ? " boss" : ""); stg.style.display = ""; }
     var ban = document.getElementById("rstagebanner");
     if (ban) {
-      ban.textContent = bossRace ? "BOSS \u00b7 VOLT \u00b7 2.4 KM" :
-        "STAGE " + stage + " \u00b7 " + (stage === 1 ? "NEON MILE" : "CROSSTOWN") + " \u00b7 " + (stage === 1 ? "1.4" : "1.9") + " KM";
+      /* the banner reads its length from the track itself, so it can never disagree with the HUD */
+      var tlen = (window.RACE3D && RACE3D.state && RACE3D.state.len) ? RACE3D.state.len : [1200, 2000, 3000][Math.min(2, stage - 1)];
+      ban.textContent = (bossRace ? "BOSS \u00b7 VOLT \u00b7 " : "STAGE " + stage + " \u00b7 " + (stage === 1 ? "NEON MILE" : "CROSSTOWN") + " \u00b7 ") + (tlen / 1000).toFixed(1) + " KM";
       ban.className = "on" + (bossRace ? " boss" : "");
       clearTimeout(R3.bannerT);
       R3.bannerT = setTimeout(function () { ban.className = bossRace ? "boss" : ""; }, 2400);
