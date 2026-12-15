@@ -10486,7 +10486,9 @@ window.GLTFLoader = GLTFLoader;
     (function teachDrag() {
       var h = document.getElementById("hint");
       if (!h) return;
-      h.textContent = "DRAG TO STEER  \u00b7  FLICK UP FOR NITRO";
+      var touchy = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+      h.textContent = touchy ? "DRAG TO STEER  \u00b7  FLICK UP FOR NITRO"
+        : "ARROW KEYS TO DRIVE  \u00b7  SPACE FOR NITRO";
       h.classList.add("on");
       clearTimeout(teachDrag.t);
       teachDrag.t = setTimeout(function () { h.classList.remove("on"); }, 4200);
