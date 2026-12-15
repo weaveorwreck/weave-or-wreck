@@ -825,8 +825,6 @@
 </div>
 
 
-<button id="rnitro" aria-label="Nitro">NITRO</button>
-<div id="rctrl"></div>
 <div id="racehud">
   <div class="rpill" id="rstage" style="display:none">STAGE 1 / 3</div>
   <div class="rpill" id="rlap">2000 M</div>
@@ -6674,15 +6672,29 @@ window.GLTFLoader = GLTFLoader;
   var HORIZON = 0x170c2b;
   /* every stage gets its own sky, fog and rail colour, so the three stages read as three places */
   var STAGE_LOOK = [
-    { fog: 0x170c2b, sky: [[0, "#140622"], [0.3, "#2a0f4c"], [0.58, "#1a0b2c"], [1, "#08050f"]],
-      left: 0x3ae6ff, right: 0xff3fb0, haloL: "rgba(120,240,255,0.85)", haloR: "rgba(255,120,220,0.85)" },
-    { fog: 0x2c1024, sky: [[0, "#2c0a1c"], [0.3, "#521231"], [0.58, "#2e0c20"], [1, "#0c0509"]],
-      left: 0xffb35c, right: 0xff4f8a, haloL: "rgba(255,200,120,0.85)", haloR: "rgba(255,120,180,0.85)" },
-    { fog: 0x2b0414, sky: [[0, "#3c0210"], [0.3, "#6d0a26"], [0.58, "#34061a"], [1, "#0a0206"]],
-      left: 0xff2d4a, right: 0xffd24a, haloL: "rgba(255,110,120,0.85)", haloR: "rgba(255,220,140,0.85)" }
+    { fog: 0x121a2c, sky: [[0, "#0d1322"], [0.3, "#1c2742"], [0.58, "#131a2b"], [1, "#070910"]],
+      left: 0x6fd0e6, right: 0x9d93e8, haloL: "rgba(150,220,240,0.45)", haloR: "rgba(180,170,240,0.45)" },
+    { fog: 0x1a1c30, sky: [[0, "#111428"], [0.3, "#242a45"], [0.58, "#181b30"], [1, "#08090f"]],
+      left: 0xdfbc84, right: 0xc79ab0, haloL: "rgba(235,215,175,0.42)", haloR: "rgba(215,180,200,0.42)" },
+    { fog: 0x131c2e, sky: [[0, "#0c1422"], [0.3, "#1d2a44"], [0.58, "#141c2e"], [1, "#07090f"]],
+      left: 0x8fb6f0, right: 0xd9c48a, haloL: "rgba(170,200,240,0.40)", haloR: "rgba(230,215,170,0.40)" }
   ];
   function look() { return STAGE_LOOK[Math.min(2, (S.stage || 1) - 1)]; }
   function laneX(i) { return -HALF + (2 * HALF / LANES) * (i + 0.5); }
+  /* ---- road curvature ----
+     The world bends ahead of the player, measured from the player's own position,
+     so curveX(0) = 0 and the collision maths never leaves road space. */
+  var CV1 = 6.0, CL1 = 260, CV2 = 2.4, CL2 = 96;
+  function curveX(ahead) {
+    if (!(ahead > 0)) return 0;
+    var a = Math.min(ahead, 430);
+    return CV1 * (1 - Math.cos(a / CL1)) + CV2 * (1 - Math.cos(a / CL2));
+  }
+  function curveYaw(ahead) {
+    if (!(ahead > 0)) return 0;
+    var a = Math.min(ahead, 430);
+    return Math.atan(CV1 / CL1 * Math.sin(a / CL1) + CV2 / CL2 * Math.sin(a / CL2));
+  }
   function rng(seed) { return function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }; }
 
   /* ---------- procedural textures (canvas only, no files) ---------- */
@@ -7065,44 +7077,42 @@ window.GLTFLoader = GLTFLoader;
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06; sc.add(ground);
 
     /* road */
-    var road = new T.Mesh(new T.PlaneGeometry(HALF * 2, S.len + 400), new T.MeshLambertMaterial({ color: 0x1c2437 }));
+    var roadGeo = new T.PlaneGeometry(HALF * 2, S.len + 400, 1, 150);
+    var road = new T.Mesh(roadGeo, new T.MeshLambertMaterial({ color: 0x1c2437 }));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -(S.len + 400) / 2 + 40); sc.add(road);
+    S.bendables = [{ geo: roadGeo, baseX: null, mesh: road }];
 
     /* glowing side rails: solid bar plus an additive halo plane underneath */
     var halo = sideFadeTex(LK.haloL, 64, 8);
     var haloB = sideFadeTex(LK.haloR, 64, 8);
     [-1, 1].forEach(function (sgn) {
       var colr = sgn < 0 ? LK.left : LK.right;
-      var bar = new T.Mesh(new T.BoxGeometry(0.34, 0.26, S.len + 400), new T.MeshBasicMaterial({ color: colr }));
-      bar.position.set(sgn * (HALF + 0.17), 0.13, -(S.len + 400) / 2 + 40); sc.add(bar);
-      var top = new T.Mesh(new T.BoxGeometry(0.12, 0.1, S.len + 400), new T.MeshBasicMaterial({ color: 0xffffff }));
-      top.position.set(sgn * (HALF + 0.17), 0.3, -(S.len + 400) / 2 + 40); sc.add(top);
-      var gl = new T.Mesh(new T.PlaneGeometry(2.6, S.len + 400),
-        new T.MeshBasicMaterial({ map: sgn < 0 ? halo : haloB, transparent: true, opacity: 0.75,
+      var barGeo = new T.PlaneGeometry(0.34, S.len + 400, 1, 150);
+      var bar = new T.Mesh(barGeo, new T.MeshBasicMaterial({ color: colr }));
+      bar.rotation.x = -Math.PI / 2; bar.position.set(sgn * (HALF + 0.17), 0.13, -(S.len + 400) / 2 + 40); sc.add(bar);
+      var glGeo = new T.PlaneGeometry(2.6, S.len + 400, 1, 150);
+      var gl = new T.Mesh(glGeo,
+        new T.MeshBasicMaterial({ map: sgn < 0 ? halo : haloB, transparent: true, opacity: 0.55,
           blending: T.AdditiveBlending, depthWrite: false }));
       gl.rotation.x = -Math.PI / 2; gl.position.set(sgn * (HALF + 0.2), 0.03, -(S.len + 400) / 2 + 40); sc.add(gl);
+      S.bendables.push({ geo: barGeo, mesh: bar });
+      S.bendables.push({ geo: glGeo, mesh: gl });
     });
 
     /* lane dashes, brighter so speed reads */
     var dashMat = new T.MeshBasicMaterial({ color: 0xf2f8ff, transparent: true, opacity: 0.85 });
     var dashGeo = new T.PlaneGeometry(0.18, 3.4);
-    var nDash = Math.floor((S.len + 400) / 10) * 3;
-    var dashes = new T.InstancedMesh(dashGeo, dashMat, nDash);
-    var m = new T.Matrix4(), n = 0;
-    for (var k = 1; k < LANES; k++) {
-      var lx = -HALF + (2 * HALF / LANES) * k;
-      for (var z = 40; z > -(S.len + 360); z -= 10) {
-        m.makeRotationX(-Math.PI / 2); m.setPosition(lx, 0.014, z);
-        if (n < nDash) dashes.setMatrixAt(n++, m);
-      }
-    }
-    dashes.count = n; sc.add(dashes);
+    var dashes = new T.InstancedMesh(dashGeo, dashMat, 240);
+    sc.add(dashes); S.dashes = dashes;
+    var m = new T.Matrix4();
 
     /* centre sheen so the tarmac is not a flat dark band */
-    var sheen = new T.Mesh(new T.PlaneGeometry(HALF * 2.2, S.len + 400),
+    var sheenGeo = new T.PlaneGeometry(HALF * 2.2, S.len + 400, 1, 150);
+    var sheen = new T.Mesh(sheenGeo,
       new T.MeshBasicMaterial({ map: sideFadeTex("rgba(150,210,255,0.5)", 64, 8), transparent: true,
         opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false }));
     sheen.rotation.x = -Math.PI / 2; sheen.position.set(0, 0.02, -(S.len + 400) / 2 + 40); sc.add(sheen);
+    S.bendables.push({ geo: sheenGeo, mesh: sheen });
 
     /* cyber-city: three window-lit building sets, varied heights, roof edge lights */
     var sets = [
@@ -7212,7 +7222,8 @@ window.GLTFLoader = GLTFLoader;
     opts = opts || {};
     S.menu = !!opts.menu;
     S.stage = opts.stage || 1;
-    S.len = [1400, 1900, 2400][Math.min(2, S.stage - 1)];
+    /* track length ramps with the stage: short opener, longer middle, longest on the boss stage */
+    S.len = [1200, 2000, 3000][Math.min(2, S.stage - 1)];
     S.dist = 0; S.speed = 0; S.off = laneX(1); S.t = 0; S.done = false;
     S.boostT = 0; S.nitroT = 0; S.shieldT = 0; S.hitT = 0; S.shake = 0; S.nitroCharges = 0; S.coins = 0; S.started = false;
     S.maxSpeed = opts.maxSpeed || 52;
@@ -7313,6 +7324,65 @@ window.GLTFLoader = GLTFLoader;
     R.renderer.render(R.scene, R.cam);
   }
 
+  /* bend the road, rails, sheen and dashes around the player, and slide everything on it */
+  var bendM = null;
+  function bendWorld() {
+    if (!bendM) bendM = new T.Matrix4();
+    var i, j, b, pos, base, ahead, mz;
+    if (S.bendables) {
+      for (i = 0; i < S.bendables.length; i++) {
+        b = S.bendables[i];
+        pos = b.geo.attributes.position;
+        if (!b.baseX) {
+          b.baseX = new Float32Array(pos.count);
+          for (j = 0; j < pos.count; j++) b.baseX[j] = pos.getX(j);
+        }
+        mz = b.mesh.position.z;
+        for (j = 0; j < pos.count; j++) {
+          ahead = -S.dist - mz + pos.getY(j);
+          pos.setX(j, b.baseX[j] + curveX(ahead));
+        }
+        pos.needsUpdate = true;
+      }
+    }
+    /* lane dashes: only the stretch the camera can see, re-placed every frame */
+    if (S.dashes) {
+      var n = 0, k, lx, zz, a;
+      for (k = 1; k < LANES; k++) {
+        lx = -HALF + (2 * HALF / LANES) * k;
+        for (zz = 8; zz < 210; zz += 10) {
+          a = zz;
+          bendM.makeRotationX(-Math.PI / 2);
+          bendM.setPosition(lx + curveX(a), 0.014, -S.dist - zz);
+          if (n < 240) S.dashes.setMatrixAt(n++, bendM);
+        }
+      }
+      S.dashes.count = n;
+      S.dashes.instanceMatrix.needsUpdate = true;
+    }
+    /* everything that stands on the road follows it */
+    function slide(obj, off) {
+      ahead = -S.dist - obj.position.z;
+      obj.position.x = off + curveX(ahead);
+      obj.rotation.y = -curveYaw(ahead) * 0.9;
+    }
+    for (i = 0; i < (S.hazards || []).length; i++) slide(S.hazards[i], S.hazards[i].userData.off);
+    for (i = 0; i < (S.pads || []).length; i++) slide(S.pads[i], S.pads[i].userData.off);
+    for (i = 0; i < (S.picks || []).length; i++) if (!S.picks[i].userData.got) slide(S.picks[i], S.picks[i].userData.off);
+    for (i = 0; i < (S.cars || []).length; i++) slide(S.cars[i].mesh, S.cars[i].mesh.userData.roadOff != null ? S.cars[i].mesh.userData.roadOff : S.cars[i].mesh.position.x);
+    if (S.coinData && S.coinMesh) {
+      for (i = 0; i < S.coinData.length; i++) {
+        var cd = S.coinData[i];
+        if (cd.got) continue;
+        S.coinMesh.getMatrixAt(cd.i, bendM);
+        ahead = -S.dist - cd.z;
+        bendM.elements[12] = cd.x + curveX(ahead);
+        S.coinMesh.setMatrixAt(cd.i, bendM);
+      }
+      S.coinMesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function update(dt) {
     if (S.slowT > 0) { S.slowT -= dt; dt *= 0.70; }
     S.t += dt;
@@ -7335,7 +7405,7 @@ window.GLTFLoader = GLTFLoader;
     S.me.position.x += (S.off - S.me.position.x) * Math.min(1, dt * 10);
     S.me.position.z = -S.dist;
     S.me.rotation.z = -steerIn * 0.10;
-    S.me.rotation.y = -steerIn * 0.05;
+    S.me.rotation.y = -steerIn * 0.05 - curveYaw(7) * 0.8;
     S.wheelSpin = ((S.wheelSpin || 0) + S.speed * dt * 2.1) % (Math.PI * 2);
     applyWheels(S.me, S.wheelSpin, steerIn);
     for (i = 0; i < S.cars.length; i++) applyWheels(S.cars[i].mesh, S.wheelSpin, 0);
@@ -7394,6 +7464,8 @@ window.GLTFLoader = GLTFLoader;
       }
     }
 
+    bendWorld();
+
     /* rivals: hold a lane, dodge what is in it, take a pad when it is close */
     var ahead = 0;
     for (i = 0; i < S.cars.length; i++) {
@@ -7426,7 +7498,7 @@ window.GLTFLoader = GLTFLoader;
       c.mesh.visible = camGap > (c.mesh.visible ? 6.5 : 9.0);
       c.mesh.position.z -= c.speed * dt;
       var tx = laneX(c.lane);
-      c.mesh.position.x += (tx - c.mesh.position.x) * Math.min(1, dt * 1.6);
+      c.mesh.userData.roadOff = (c.mesh.userData.roadOff == null ? tx : c.mesh.userData.roadOff + (tx - c.mesh.userData.roadOff) * Math.min(1, dt * 1.6));
       if (c.mesh.position.z < S.me.position.z) ahead++;
     }
     S.rank = 1 + ahead;
@@ -7435,7 +7507,7 @@ window.GLTFLoader = GLTFLoader;
     R.cam.position.x += (camTarget - R.cam.position.x) * Math.min(1, dt * 4);
     R.cam.position.z = S.me.position.z + R.cz + (R.heroX ? 0 : S.speed * 0.035);
     R.cam.position.y = R.cy + (S.shake > 0 ? Math.sin(S.t * 40) * 0.18 * S.shake : 0);
-    R.cam.lookAt(S.me.position.x * 0.5, R.cl, S.me.position.z + R.cfz);
+    R.cam.lookAt(S.me.position.x * 0.5 + curveX(-R.cfz) * 0.55, R.cl, S.me.position.z + R.cfz);
     var baseFov = R.port ? 74 : 62;
     var wantFov = baseFov + Math.min(9, S.speed * 0.16);
     if (Math.abs(R.cam.fov - wantFov) > 0.25) { R.cam.fov = wantFov; R.cam.updateProjectionMatrix(); }
@@ -8745,13 +8817,9 @@ window.GLTFLoader = GLTFLoader;
     el.classList.remove("show");
     if (G.mode === "play" && G.orientPaused) { G.paused = false; G.orientPaused = false; }
     var land2 = window.innerWidth > window.innerHeight;
+    /* the game is played in portrait as much as landscape, so it never asks anyone to turn the phone */
     var hint = document.getElementById("orghint");
-    if (hint) {
-      /* only the menu suggests turning the phone; never during a run or a race */
-      var menu = (G.mode === "home" || G.mode === "lobby");
-      hint.classList.toggle("show", menu && !land2);
-      hint.textContent = "Rotate your phone for the full view";
-    }
+    if (hint) hint.classList.remove("show");
     document.body.classList.toggle("portrait", !land2);
   }
 
@@ -10414,7 +10482,15 @@ window.GLTFLoader = GLTFLoader;
     var rt = document.getElementById("rtime"); if (rt) rt.style.display = "none";
     var nb = document.getElementById("rnitro"); if (nb) { nb.style.display = "block"; nb.classList.remove("act"); }
     R3.on = true;
-    var tc = document.getElementById("tctrl"); if (tc) tc.classList.add("on");
+    /* first seconds teach the touch scheme: there are no buttons any more, so say how it works once */
+    (function teachDrag() {
+      var h = document.getElementById("hint");
+      if (!h) return;
+      h.textContent = "DRAG TO STEER  \u00b7  FLICK UP FOR NITRO";
+      h.classList.add("on");
+      clearTimeout(teachDrag.t);
+      teachDrag.t = setTimeout(function () { h.classList.remove("on"); }, 4200);
+    })();
     if (!R3.hooked) {
       R3.hooked = true;
       window.addEventListener("keydown", function (e) { if (!R3.on) return; if (e.key === " " || e.code === "Space") { RACE3D.nitro(); return; } RACE3D.key(e.key, true); });
@@ -10435,15 +10511,18 @@ window.GLTFLoader = GLTFLoader;
       if (tN) tN.addEventListener("pointerdown", function (e) { e.preventDefault(); if (R3.on) RACE3D.nitro(); });
       var gl = document.getElementById("gl");
       if (gl) {
-        var dragX = null, dragging = false;
+        /* touch scheme: drag sideways to steer, keep the thumb down to accelerate,
+           lift to coast, and flick up for nitro so it can never fire by accident */
+        var dragX = null, dragY = null, dragging = false, nitroFlicked = false;
         gl.addEventListener("pointerdown", function (e) {
           if (!R3.on) return;
-          dragging = true; dragX = e.clientX; RACE3D.touch(0, true);
-          if (e.clientX > window.innerWidth * 0.72) RACE3D.nitro();
+          dragging = true; dragX = e.clientX; dragY = e.clientY; nitroFlicked = false;
+          RACE3D.touch(0, true);
         });
         gl.addEventListener("pointermove", function (e) {
           if (!R3.on || !dragging) return;
           RACE3D.touch(Math.max(-1, Math.min(1, (e.clientX - dragX) / 70)), true);
+          if (!nitroFlicked && (dragY - e.clientY) > 56) { nitroFlicked = true; RACE3D.nitro(); }
         });
         var up = function () { dragging = false; if (R3.on) RACE3D.touch(0, false); };
         gl.addEventListener("pointerup", up);
@@ -10460,8 +10539,9 @@ window.GLTFLoader = GLTFLoader;
     if (stg) { stg.textContent = bossRace ? "BOSS \u00b7 VOLT" : "STAGE " + stage + " / 3"; stg.className = "rpill" + (bossRace ? " boss" : ""); stg.style.display = ""; }
     var ban = document.getElementById("rstagebanner");
     if (ban) {
-      ban.textContent = bossRace ? "BOSS \u00b7 VOLT \u00b7 2.4 KM" :
-        "STAGE " + stage + " \u00b7 " + (stage === 1 ? "NEON MILE" : "CROSSTOWN") + " \u00b7 " + (stage === 1 ? "1.4" : "1.9") + " KM";
+      /* the banner reads its length from the track itself, so it can never disagree with the HUD */
+      var tlen = (window.RACE3D && RACE3D.state && RACE3D.state.len) ? RACE3D.state.len : [1200, 2000, 3000][Math.min(2, stage - 1)];
+      ban.textContent = (bossRace ? "BOSS \u00b7 VOLT \u00b7 " : "STAGE " + stage + " \u00b7 " + (stage === 1 ? "NEON MILE" : "CROSSTOWN") + " \u00b7 ") + (tlen / 1000).toFixed(1) + " KM";
       ban.className = "on" + (bossRace ? " boss" : "");
       clearTimeout(R3.bannerT);
       R3.bannerT = setTimeout(function () { ban.className = bossRace ? "boss" : ""; }, 2400);
@@ -11065,7 +11145,7 @@ window.GLTFLoader = GLTFLoader;
           for (var ryi = 0; ryi < rws; ryi++) {
             var wseed = Math.abs((seed + cxi * 37 + ryi * 91) % 100);
             if (wseed > 26) continue;
-            ctx.fillStyle = (wseed % 5 === 0) ? "rgba(49,230,255,0.55)" : ((wseed % 3 === 0) ? "rgba(255,63,176,0.45)" : "rgba(255,210,120,0.5)");
+            ctx.fillStyle = (wseed % 5 === 0) ? "rgba(140,215,240,0.38)" : ((wseed % 3 === 0) ? "rgba(175,160,235,0.30)" : "rgba(230,205,150,0.34)");
             ctx.fillRect(bx + 6 + cxi * (bw - 12) / cols, byy + 8 + ryi * (bh - 12) / rws,
               Math.max(2, bw / cols * 0.34), Math.max(2, bh / rws * 0.28));
           }
@@ -11132,10 +11212,10 @@ window.GLTFLoader = GLTFLoader;
   function drawRoad() {
     /* the same night sky as the 3D race: violet top, magenta horizon */
     var sky2 = ctx.createLinearGradient(0, 0, 0, G.H);
-    sky2.addColorStop(0, "#2c0a1c");
-    sky2.addColorStop(0.42, "#521231");
-    sky2.addColorStop(0.72, "#2e0c20");
-    sky2.addColorStop(1, "#0c0509");
+    sky2.addColorStop(0, "#0f1424");
+    sky2.addColorStop(0.42, "#202a44");
+    sky2.addColorStop(0.72, "#171e31");
+    sky2.addColorStop(1, "#080a11");
     ctx.fillStyle = sky2;
     ctx.fillRect(0, 0, G.W, G.H);
     drawScenery();
@@ -11150,13 +11230,13 @@ window.GLTFLoader = GLTFLoader;
     ctx.fillRect(G.roadX, 0, G.roadW, G.H);
 
     /* neon-edged borders: cyan on the left, magenta on the right, with a soft spill onto the shoulder */
-    ctx.fillStyle = "rgba(49,230,255,0.16)";
+    ctx.fillStyle = "rgba(120,200,230,0.10)";
     ctx.fillRect(G.roadX - 9, 0, 9, G.H);
-    ctx.fillStyle = "rgba(255,63,176,0.16)";
+    ctx.fillStyle = "rgba(170,150,235,0.10)";
     ctx.fillRect(G.roadX + G.roadW, 0, 9, G.H);
-    ctx.fillStyle = "rgba(49,230,255,0.92)";
+    ctx.fillStyle = "rgba(140,215,240,0.70)";
     ctx.fillRect(G.roadX, 0, 3, G.H);
-    ctx.fillStyle = "rgba(255,63,176,0.92)";
+    ctx.fillStyle = "rgba(175,160,235,0.70)";
     ctx.fillRect(G.roadX + G.roadW - 3, 0, 3, G.H);
 
     /* lane dashes */
@@ -11171,8 +11251,8 @@ window.GLTFLoader = GLTFLoader;
 
     /* horizon haze: the race sky bleeds over the rooftops and the far road */
     var haze = ctx.createLinearGradient(0, 0, 0, G.H * 0.46);
-    haze.addColorStop(0, "rgba(142,32,76,0.80)");
-    haze.addColorStop(0.55, "rgba(120,26,64,0.34)");
+    haze.addColorStop(0, "rgba(58,54,104,0.55)");
+    haze.addColorStop(0.55, "rgba(48,44,88,0.22)");
     haze.addColorStop(1, "rgba(82,18,49,0)");
     ctx.fillStyle = haze;
     ctx.fillRect(0, 0, G.W, G.H * 0.46);
