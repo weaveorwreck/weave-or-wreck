@@ -7210,7 +7210,8 @@ window.GLTFLoader = GLTFLoader;
     opts = opts || {};
     S.menu = !!opts.menu;
     S.stage = opts.stage || 1;
-    S.len = [1400, 1900, 2400][Math.min(2, S.stage - 1)];
+    /* track length ramps with the stage: short opener, longer middle, longest on the boss stage */
+    S.len = [1200, 2000, 3000][Math.min(2, S.stage - 1)];
     S.dist = 0; S.speed = 0; S.off = laneX(1); S.t = 0; S.done = false;
     S.boostT = 0; S.nitroT = 0; S.shieldT = 0; S.hitT = 0; S.shake = 0; S.nitroCharges = 0; S.coins = 0; S.started = false;
     S.maxSpeed = opts.maxSpeed || 52;
