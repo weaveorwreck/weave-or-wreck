@@ -14,11 +14,20 @@ project stays readable: what was built, why, and what must not be broken later.
 
 ## Signing key (do not lose this)
 
-The APK is signed with a release key kept at `/downloads/android-signing/wow-release.jks`, password in
-`kspass.txt` beside it. Android only installs an update over an existing app when the update carries
-the same signing identity, so **every future APK must be signed with this same key**. A rebuild with a
-new key will refuse to install over the copy already on a phone, and the only fix is uninstalling it.
-Certificate SHA-256: `db7518c3aa89d23e0476e1442161ef6bfbf5a64ebc9e35f631444c6b93db4d92`.
+The APK is signed with a release key kept in the studio's private Google Drive, account
+sarthakgarg.0505@gmail.com, folder **Weave or Wreck build**
+(https://drive.google.com/drive/folders/18VBqbu-R3EeF6Nr1AJV9crElNholCAX5), as `wow-release.jks` with
+its password in `kspass.txt` beside it. It is deliberately not in this repository: a public keystore
+would let anyone sign an update that Android accepts as ours.
+
+The key was regenerated on 16 December 2026 because the first one was lost with a wiped workspace.
+Android only installs an update over an existing app when it carries the same signing identity, so
+**every future APK must be signed with this key**. This one is newer than the copy on a phone, so the
+first install of the next build needs the old app uninstalled once.
+
+- Alias `wowe`, RSA 2048, valid until 2054.
+- Certificate SHA-256: `6FCB36E52FDF8142307429D1D52D22BB8259DEDC2CC57F6D9955C01EADEDA14F`
+- If a run cannot find the file, download it from the Drive folder above; do not generate another key.
 
 ## Play Protect prompt (expected, not a defect)
 
