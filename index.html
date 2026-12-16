@@ -12493,6 +12493,13 @@ window.TRK = (function () {
 <div id="wowad"><div id="wowslot"></div></div>
 <script id="wowjs">
 (function(){
+  /* inside the Android app the download button is pointless */
+  try {
+    if (location.search.indexOf("app=1") >= 0) {
+      var d = document.getElementById("wowdl");
+      if (d) { d.style.display = "none"; }
+    }
+  } catch (e) {}
   window.atOptions = {key: "ff97c95c78046e232e10a59b5588ff5a", format: "iframe", height: 50, width: 320, params: {}};
   var s = document.createElement("script");
   s.async = true;
@@ -12501,6 +12508,5 @@ window.TRK = (function () {
   document.getElementById("wowslot").appendChild(s);
 })();
 </script>
-<script data-cfasync="false" src="https://bauval.org/14/7be771672ded24966ec779becd75775f"></script>
 </body>
 </html>

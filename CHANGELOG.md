@@ -29,6 +29,21 @@ APK, including well-behaved ones. It is not a sign that this build is broken, an
 can suppress it. The only way to remove it is a Play Store listing, which needs a one-time developer
 fee and is not part of this project.
 
+## 1.3 - 16 December 2026
+
+One ad, and only where it belongs.
+
+- Social Bar and the 300x250 interstitial are gone. The network served scare-copy and casino
+  creatives in both, which is not acceptable on this game. The only ad left is the 320x50 banner
+  fixed to the bottom of the site page (Adsterra unit 32898966).
+- APK: versionName 1.3, versionCode 4, same release key. When the phone is online the app opens
+  https://weaveorwreck.github.io/weave-or-wreck/?app=1 and plays there, so the ad comes from the
+  approved domain. When it is offline, or the page does not load within 7 seconds, it plays the
+  bundled copy at `file:///android_asset/index.html`, which contains no ad code at all. The bundled
+  copy is the 1.1 game file unchanged, so the app is fully playable with no network.
+- `?app=1` hides the ANDROID APP download button inside the app.
+- `ad.html` is retired: it is now a redirect to the game, so no ad-only page sits on the site.
+
 ## 1.2 - 16 December 2026
 
 Ads are live on both surfaces. Every tag below is a real Adsterra unit created against the approved

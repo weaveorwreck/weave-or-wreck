@@ -2,39 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Weave or Wreck</title>
-<style>
-html,body{margin:0;height:100%;background:#05070d;color:#8fb6c9;
-  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
-.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;box-sizing:border-box}
-.brand{font-size:12px;letter-spacing:.24em;font-weight:800;color:#c9f2ff;opacity:.9}
-.slot{width:300px;height:250px;overflow:hidden;background:#0b1220;border:1px solid #1d3550;border-radius:12px}
-#close{background:#12324a;color:#c9f2ff;border:1px solid #2a6a8f;border-radius:999px;padding:11px 30px;
-  font-weight:700;font-size:14px;letter-spacing:.1em;font-family:inherit;opacity:.45}
-#close:enabled{opacity:1}
-</style>
+<meta http-equiv="refresh" content="0; url=./">
 </head>
-<body>
-<div class="wrap">
-  <div class="brand">WEAVE OR WRECK</div>
-  <div class="slot" id="slot"></div>
-  <button id="close" disabled>CLOSE</button>
-</div>
-<script>
-(function(){
-  window.atOptions = {key: "d9bcc1382aec526fb174179897c404d6", format: "iframe", height: 250, width: 300, params: {}};
-  var s = document.createElement("script");
-  s.async = true;
-  s.setAttribute("data-cfasync", "false");
-  s.src = "https://bauval.org/22/d9bcc1382aec526fb174179897c404d6";
-  document.getElementById("slot").appendChild(s);
-})();
-var btn = document.getElementById("close");
-setTimeout(function(){ btn.disabled = false; btn.textContent = "CLOSE"; }, 5000);
-btn.addEventListener("click", function(){
-  if (window.AndroidAdClose) { try { AndroidAdClose.close(); } catch (e) {} }
-});
-</script>
+<body style="margin:0;background:#05070d;color:#8fb6c9;font-family:system-ui,sans-serif">
+<p style="padding:24px">This page has moved. <a href="./" style="color:#31e6ff">Open Weave or Wreck</a>.</p>
 </body>
 </html>
