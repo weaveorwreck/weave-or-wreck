@@ -29,6 +29,31 @@ APK, including well-behaved ones. It is not a sign that this build is broken, an
 can suppress it. The only way to remove it is a Play Store listing, which needs a one-time developer
 fee and is not part of this project.
 
+## 1.2 - 16 December 2026
+
+Ads are live on both surfaces. Every tag below is a real Adsterra unit created against the approved
+site `weaveorwreck.github.io` (website id 6285791); no placeholder tags remain anywhere in the build.
+
+Site (`index.html`):
+- A 320x50 banner strip fixed to the bottom of the page (unit 32898966, key
+  `ff97c95c78046e232e10a59b5588ff5a`) and the Adsterra Social Bar (unit 32898965).
+- The home panel gets 60px of bottom padding so the strip never covers the mode tiles.
+
+APK:
+- versionName 1.2, versionCode 3, signed with the same release key as 1.0 and 1.1.
+- The game itself is still the same offline single file: no network needed to play.
+- Every 3rd run, the app opens its ad WebView on `ad.html` in this directory, which carries the
+  300x250 banner (unit 32898967, key `d9bcc1382aec526fb174179897c404d6`). The ad is loaded from the
+  live https site rather than from the local file, because an ad tag served from `file://` has no
+  origin for the network to serve against.
+- The ad can be closed after 5 seconds, and a 30-second native timeout closes it no matter what, so
+  a failed load can never trap the player.
+
+Files:
+- `ad.html` - the page the app's ad WebView loads (300x250 + CLOSE).
+- `patch_ads2.py` - takes the unit tags as JSON and regenerates `index.html`, `ad.html` and the APK
+  asset, asserting each anchor. Use it, do not hand-edit.
+
 ## 1.1 - 16 December 2026
 
 Game:
