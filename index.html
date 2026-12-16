@@ -12516,6 +12516,8 @@ window.TRK = (function () {
 #wowsugsend:active{transform:scale(.99)}
 #wowsugnote{min-height:14px;margin-top:8px;font-size:11px;color:#8fa6c8;letter-spacing:.04em}
 #wowsugnote.err{color:#ff8a8a}
+/* landscape: the home footer is a row there, so let a fourth button wrap instead of overflowing */
+body:not(.portrait) #home .hfoot{flex-wrap:wrap;row-gap:6px}
 </style>
 <div id="wowad"><div id="wowslot"></div></div>
 <div id="wowsugbox" role="dialog" aria-modal="true" aria-label="Send a suggestion">
