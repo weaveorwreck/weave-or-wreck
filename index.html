@@ -751,7 +751,7 @@
   </div>
   <div class="hfoot">
     <div class="hthemes"><span class="hlbl">THEME</span><div id="hthpal"></div></div>
-    <button id="homehow">HOW TO PLAY</button>
+    <button id="homehow">HOW TO PLAY</button><a id="wowdl" href="WeaveOrWreck.apk" download="WeaveOrWreck.apk" rel="noopener"><i>&#8615;</i>ANDROID APP</a>
   </div>
  </div>
 </div>
@@ -12440,5 +12440,61 @@ window.TRK = (function () {
     <span id="rotmsg">TURN YOUR PHONE SIDEWAYS</span>
   </div>
 </div>
+
+<!-- wow: android download + ad slot (managed by Instinct) -->
+<style id="wowcss">
+#wowdl{pointer-events:auto;border:1px solid #2a6a8f;background:rgba(18,50,74,.55);color:#c9f2ff;
+  border-radius:999px;font-size:9.5px;font-weight:800;letter-spacing:.14em;cursor:pointer;
+  padding:6px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#wowdl:active{transform:scale(.97)}
+#wowdl i{font-style:normal;font-size:11px;color:#31e6ff}
+</style>
+<script id="wowjs">
+(function(){
+  var CFG = { enabled: false, adHtml: "", everyRuns: 3, minSecondsBetween: 60, maxSecondsOnScreen: 20 };
+  window.WOW_AD = CFG;
+  var lastShown = 0, runs = 0, wasOver = false;
+
+  function overlay(html, done){
+    var wrap = document.createElement("div");
+    wrap.setAttribute("style","position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:#05070d;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:system-ui,-apple-system,sans-serif;color:#8fb6c9");
+    var box = document.createElement("div");
+    box.setAttribute("style","width:min(92vw,420px);min-height:300px;background:#0b1220;border:1px solid #1d3550;border-radius:14px;display:flex;align-items:center;justify-content:center;overflow:hidden");
+    box.innerHTML = html;
+    var skip = document.createElement("button");
+    skip.textContent = "CONTINUE";
+    skip.setAttribute("style","background:#12324a;color:#c9f2ff;border:1px solid #2a6a8f;border-radius:999px;padding:10px 24px;font-weight:600;font-size:15px;letter-spacing:.08em");
+    wrap.appendChild(box); wrap.appendChild(skip); document.body.appendChild(wrap);
+    var closed = false;
+    function close(){ if(closed) return; closed = true; try{wrap.parentNode.removeChild(wrap);}catch(e){} try{done();}catch(e){} }
+    skip.addEventListener("click", close);
+    setTimeout(close, (CFG.maxSecondsOnScreen||20)*1000);
+  }
+
+  function maybeAd(){
+    try {
+      if (!CFG.enabled || !CFG.adHtml) return;
+      var now = Date.now();
+      if (now - lastShown < (CFG.minSecondsBetween||60)*1000) return;
+      lastShown = now;
+      overlay(CFG.adHtml, function(){});
+    } catch(e){}
+  }
+
+  function onOverShown(){
+    runs++;
+    if (runs % (CFG.everyRuns||3) === 0) { maybeAd(); }
+  }
+  function watch(){
+    var o = document.getElementById("over");
+    if (!o) { setTimeout(watch, 800); return; }
+    new MutationObserver(function(){
+      if (o.classList && o.classList.contains("show")) { onOverShown(); }
+    }).observe(o, { attributes: true, attributeFilter: ["class"] });
+  }
+  watch();
+})();
+</script>
+
 </body>
 </html>
