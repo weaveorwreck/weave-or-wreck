@@ -29,6 +29,22 @@ APK, including well-behaved ones. It is not a sign that this build is broken, an
 can suppress it. The only way to remove it is a Play Store listing, which needs a one-time developer
 fee and is not part of this project.
 
+## 1.3.1 - 16 December 2026 (site)
+
+Suggestion box, on all three surfaces from one file.
+
+- The home panel has a SUGGEST button under the Android download button. It opens a one-field form -
+  what you want in the game, plus an optional name - and posts to a Web3Forms key (form "Weave or
+  Wreck suggestions", account sarthakgarg.0505@gmail.com) that mails the studio. The box lives in the
+  single `index.html`, so the site, the itch build and the Android app all carry it; the app shows it
+  whenever it is online, because that is the live page.
+- Junk control, in the page and on the service: a hidden field only a bot fills, a minimum length,
+  links refused, a delay so the form cannot be fired the instant it opens, one message a minute per
+  browser, and Web3Forms' own spam filter. A sender may stay anonymous (no account, no email), but
+  nothing readable means nothing is sent, and a submission with no usable suggestion in it is
+  ignored at the studio end.
+- `patch_v13.py` is the script that added it: asserted anchors, no hand edits to the 1.6 MB file.
+
 ## 1.3 - 16 December 2026
 
 One ad, and only where it belongs.
