@@ -44,6 +44,10 @@ Suggestion box, on all three surfaces from one file.
   nothing readable means nothing is sent, and a submission with no usable suggestion in it is
   ignored at the studio end.
 - `patch_v13.py` is the script that added it: asserted anchors, no hand edits to the 1.6 MB file.
+- Root domain fixed: `https://weaveorwreck.github.io/` returned 404, because the repository is
+  `weave-or-wreck` and GitHub Pages serves a user site from a repository named
+  `weaveorwreck.github.io`. That repository now exists and holds one 1 KB page that redirects to
+  `/weave-or-wreck/`; checked in a browser at phone size, it lands on the game.
 
 ## 1.3 - 16 December 2026
 
