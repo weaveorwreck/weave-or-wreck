@@ -6772,15 +6772,21 @@ window.TRK = (function () {
     keys: {}, touchSteer: 0, touchGas: false
   };
   var HALF = 8.6, LANES = 4;
-  var HORIZON = 0x170c2b;
+  var HORIZON = 0x4a2a18;
   /* every stage gets its own sky, fog and rail colour, so the three stages read as three places */
+  /* SUNSET RUN: one desert highway at three times of day - golden hour, magenta
+     dusk, then blue night. The sky, the fog, the ground and the rail lights all
+     move together, so each stage reads as a different hour, not a different skin. */
   var STAGE_LOOK = [
-    { fog: 0x121a2c, sky: [[0, "#0d1322"], [0.3, "#1c2742"], [0.58, "#131a2b"], [1, "#070910"]],
-      left: 0x6fd0e6, right: 0x9d93e8, haloL: "rgba(150,220,240,0.45)", haloR: "rgba(180,170,240,0.45)" },
-    { fog: 0x1a1c30, sky: [[0, "#111428"], [0.3, "#242a45"], [0.58, "#181b30"], [1, "#08090f"]],
-      left: 0xdfbc84, right: 0xc79ab0, haloL: "rgba(235,215,175,0.42)", haloR: "rgba(215,180,200,0.42)" },
-    { fog: 0x131c2e, sky: [[0, "#0c1422"], [0.3, "#1d2a44"], [0.58, "#141c2e"], [1, "#07090f"]],
-      left: 0x8fb6f0, right: 0xd9c48a, haloL: "rgba(170,200,240,0.40)", haloR: "rgba(230,215,170,0.40)" }
+    { fog: 0x6b3a22, sky: [[0, "#ffd08a"], [0.3, "#f08a4c"], [0.58, "#8c4136"], [1, "#2a1218"]],
+      ground: 0x4a2f20, road: 0x1d1a1c, dash: 0xfff0d0,
+      left: 0xffd9a0, right: 0xff8a5c, haloL: "rgba(255,200,140,0.50)", haloR: "rgba(255,140,100,0.45)" },
+    { fog: 0x5a2740, sky: [[0, "#f2a0c0"], [0.3, "#b25a86"], [0.58, "#5e2f4c"], [1, "#1a0d1a"]],
+      ground: 0x3d2430, road: 0x1b171c, dash: 0xffe4e8,
+      left: 0xffc2e0, right: 0xffa27a, haloL: "rgba(255,180,220,0.46)", haloR: "rgba(255,160,120,0.42)" },
+    { fog: 0x14202e, sky: [[0, "#22405e"], [0.3, "#16293f"], [0.58, "#0d1826"], [1, "#05080e"]],
+      ground: 0x1c1a1e, road: 0x14161b, dash: 0xdce8ff,
+      left: 0xffe0b0, right: 0x9fd0ff, haloL: "rgba(255,215,160,0.44)", haloR: "rgba(160,205,255,0.40)" }
   ];
   function look() { return STAGE_LOOK[Math.min(2, (S.stage || 1) - 1)]; }
   function laneX(i) { return -HALF + (2 * HALF / LANES) * (i + 0.5); }
@@ -7212,14 +7218,14 @@ window.TRK = (function () {
       new T.MeshBasicMaterial({ map: gradTex(LK.sky),
         side: T.BackSide, depthWrite: false, fog: false }));
     sc.add(sky);
-    var ground = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshBasicMaterial({ color: 0x121a2e }));
+    var ground = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshBasicMaterial({ color: LK.ground }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -1.6; sc.add(ground);
 
     /* the track: long straights joined by two wide circular sweepers, laid out once per stage */
     TRK.build(S.stage, S.len);
     var TR = TRK.info();
     var flat = function (geo, mat) { var ms = new T.Mesh(geo, mat); sc.add(ms); return ms; };
-    flat(TRK.ribbon(HALF, 0, 40), new T.MeshLambertMaterial({ color: 0x1c2437 }));
+    flat(TRK.ribbon(HALF, 0, 40), new T.MeshLambertMaterial({ color: LK.road }));
 
     /* glowing side rails: solid bar plus an additive halo strip alongside */
     var halo = sideFadeTex(LK.haloL, 64, 8);
@@ -7238,7 +7244,7 @@ window.TRK = (function () {
         opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false }));
 
     /* lane dashes, brighter so speed reads */
-    var dashMat = new T.MeshBasicMaterial({ color: 0xf2f8ff, transparent: true, opacity: 0.85 });
+    var dashMat = new T.MeshBasicMaterial({ color: LK.dash, transparent: true, opacity: 0.85 });
     var dashGeo = new T.PlaneGeometry(0.18, 3.4);
     var dashCap = Math.min(2400, Math.ceil(TR.total / 9) * (LANES - 1) + 12);
     var dashes = new T.InstancedMesh(dashGeo, dashMat, dashCap);
@@ -7257,11 +7263,11 @@ window.TRK = (function () {
 
     /* cyber-city: three window-lit building sets, varied heights, roof edge lights */
     var sets = [
-      { glow: "#57e8ff", count: 70 },
-      { glow: "#ff6ad5", count: 60 },
-      { glow: "#ffd98a", count: 50 }
+      { glow: "#ffd9a0", count: 70 },
+      { glow: "#ffb877", count: 60 },
+      { glow: "#ffe9c4", count: 50 }
     ];
-    var roofCols = [0x2ff0ff, 0xff3fb0, 0xffc94a];
+    var roofCols = [0xff9a4a, 0xff6f4a, 0xffcf8a];
     sets.forEach(function (st, si) {
       var mat = new T.MeshBasicMaterial({ map: windowTex(st.glow, 7717 + si * 991) });
       var im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat, st.count);
@@ -7290,7 +7296,7 @@ window.TRK = (function () {
         /* no room left in the city grid: push it out to the skyline instead of onto the road */
         if (tries >= 10) { boff = side * (110 + r() * 90); bw = TRK.world(bd, boff); }
         m.makeRotationY(-bw.th).scale(new T.Vector3(w, h, d)); m.setPosition(bw.x, h / 2, bw.z); im.setMatrixAt(i, m);
-        col.setHex(si === 0 ? 0x6ee9ff : si === 1 ? 0xff7ad8 : 0xffdca0);
+        col.setHex(si === 0 ? 0x8a6a4c : si === 1 ? 0x7a5a44 : 0x9a7a58);
         col.multiplyScalar(0.55 + r() * 0.6);
         im.setColorAt(i, col);
         if (r() < 0.55) { m.makeRotationY(-bw.th).scale(new T.Vector3(w * 1.04, 0.55, d * 1.04)); m.setPosition(bw.x, h, bw.z); roofs.setMatrixAt(roofN++, m); }
@@ -7301,7 +7307,7 @@ window.TRK = (function () {
     });
 
     var streakGeo = new T.PlaneGeometry(7.0, 0.045);
-    var streakMat = new T.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.55,
+    var streakMat = new T.MeshBasicMaterial({ color: 0xffe0b8, transparent: true, opacity: 0.55,
       blending: T.AdditiveBlending, depthWrite: false });
     var streaks = new T.InstancedMesh(streakGeo, streakMat, 70);
     var sm = new T.Matrix4();
@@ -7314,8 +7320,8 @@ window.TRK = (function () {
     }
     sc.add(streaks);
 
-    sc.add(new T.HemisphereLight(0xa8d8ff, 0x241035, 0.9));
-    var dl = new T.DirectionalLight(0xc8e8ff, 0.55); dl.position.set(-12, 26, 10); sc.add(dl);
+    sc.add(new T.HemisphereLight(0xffcf9a, 0x2a1608, 0.95));
+    var dl = new T.DirectionalLight(0xffb070, 0.95); dl.position.set(-20, 13, 8); sc.add(dl);
 
     S.hazards = []; S.pads = []; S.picks = []; S.coinData = []; S.coinMesh = null;
     var dens = [1, 1.45, 1.9][Math.min(2, S.stage - 1)];
@@ -7474,8 +7480,8 @@ window.TRK = (function () {
       S.me.userData.glow.material.opacity = 1;
       S.me.userData.glow.scale.set(1.6, 1.75, 1);
     }
-    var meRing = new T.Mesh(new T.PlaneGeometry(5.2, 5.2),
-      new T.MeshBasicMaterial({ map: ringTex(hexRgb(opts.color || colors[0])), transparent: true, opacity: 1,
+    var meRing = new T.Mesh(new T.PlaneGeometry(4.4, 4.4),
+      new T.MeshBasicMaterial({ map: ringTex("#ffe0b0"), transparent: true, opacity: 0.75,
         blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     meRing.rotation.x = -Math.PI / 2; meRing.position.y = 0.04; meRing.renderOrder = 4;
     S.me.add(meRing);
@@ -8249,7 +8255,7 @@ window.TRK = (function () {
   var SAVE = {
     coins: 0, owned: ["hatch", "scoot"], veh: "hatch", best: 0, bestBy: {}, colors: {}, rlvl: 1,
     adDate: "", adUsed: 0, runs: 0, boost: [], xp: 0,
-    chars: ["rookie"], char: "rookie", theme: "night", accs: ["cap"], acc: "",
+    chars: ["rookie"], char: "rookie", theme: "sunset", accs: ["cap"], acc: "",
     upg: {},
     load: function () {
       this.coins = parseInt(store.get("tw_coins", "0"), 10) || 0;
@@ -8271,8 +8277,8 @@ window.TRK = (function () {
       if (this.accs.indexOf("cap") < 0) this.accs.push("cap");
       var wa = store.get("tw_acc", "");
       this.acc = (wa && this.accs.indexOf(wa) >= 0) ? wa : "";
-      this.theme = store.get("tw_theme", "night");
-      if (!themeById(this.theme) || themeById(this.theme).id !== this.theme) this.theme = "night";
+      this.theme = store.get("tw_theme", "sunset");
+      if (!themeById(this.theme) || themeById(this.theme).id !== this.theme) this.theme = "sunset";
       var v = store.get("tw_veh", "hatch");
       this.veh = (this.owned.indexOf(v) >= 0) ? v : "hatch";
       this.best = parseInt(store.get("tw_best", "0"), 10) || 0;
@@ -8371,7 +8377,19 @@ window.TRK = (function () {
   function detectLowEnd() {
     var mem = navigator.deviceMemory || 4;
     var cores = navigator.hardwareConcurrency || 4;
-    return mem <= 3 || cores <= 4;
+    if (mem <= 3 || cores <= 4) return true;
+    /* software rendering (no GPU, a blocked driver, a locked-down school laptop):
+       the scene cannot hold 60 fps there, so start light instead of waiting to fail */
+    try {
+      var c = document.createElement("canvas");
+      var gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+      if (!gl) return true;
+      var ext = gl.getExtension("WEBGL_debug_renderer_info");
+      var name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
+      if (/swiftshader|software|basic render|llvmpipe/i.test(name)) return true;
+      if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) return true;
+    } catch (e) { return true; }
+    return false;
   }
 
   function makeRadial(size, inner, outer) {
