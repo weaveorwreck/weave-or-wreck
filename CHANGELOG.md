@@ -38,6 +38,43 @@ APK, including well-behaved ones. It is not a sign that this build is broken, an
 can suppress it. The only way to remove it is a Play Store listing, which needs a one-time developer
 fee and is not part of this project.
 
+## 1.4 - 18 December 2026
+
+Art direction pass and the portal quality checklist. Same game, same pipeline; the 3D race,
+the dodging mode, keyboard and touch controls and the CrazyGames SDK are untouched.
+
+Art direction: "Sunset Run". The neon cyber-city is gone. The highway is now one desert road at
+three times of day - golden hour, magenta dusk, blue night - and the sky, fog, ground, asphalt,
+lane dashes, roadside light streaks and the sun itself move together with the stage, so each
+stage reads as a different hour rather than a different skin. Buildings are dark silhouettes with
+warm lit windows instead of neon cyan and pink slabs. New players start on the Sunset HUD theme so
+the interface matches; the theme picker still offers all six.
+
+Start screen: the plain title is now a lockup - WEAVE solid, a small OR chip, WRECK outlined in
+ember, a four-segment rule under it and the tagline "SUNSET RUN - SIX CARS - THREE STAGES".
+The RACE tile says the same thing.
+
+HUD: the capsules are gone. Score is heavier with a warm rule under it, the multiplier is a squared
+ember chip, coins sit under a hairline divider, and the in-race readouts (stage, position, speed,
+nitro, distance) are small squared chips in warm glass instead of blue pills. The player's marker
+ring is warm headlight now instead of a cyan puddle.
+
+Portal checklist items fixed:
+- Legibility at 800x450 and 821x462: readouts never go below 10px, and the progress bar keeps its
+  height at 450px. Checked by screenshot at 800x450.
+- Safe area: the race HUD and the home panel now pad with env(safe-area-inset-*) on all four edges,
+  for the CrazyGames mobile app.
+- Rewarded-ad parity: the "revive for 250 coins" path is a full-size button matching the watch
+  button in size, font and weight, only quieter in colour. It was an underlined text link.
+- Weak hardware: detectLowEnd now also returns true on software rendering (SwiftShader, llvmpipe,
+  a missing WebGL context, MAX_TEXTURE_SIZE under 4096) instead of only on low memory or cores, so
+  the light path starts light rather than waiting for the fps watcher.
+
+Build: `build.py` splices src/track.js, src/race3d.js and src/game.js into the shell and writes
+dist/index.html. The three modules are committed at the repo root as well, so the shipped file can
+be rebuilt from readable sources. patch_v14.py (art, logo, HUD), patch_v14b.py (checklist) and
+patch_v14c.py (marker ring) are the scripts that produced it, all anchor-asserted.
+
 ## 1.3.1 - 16 December 2026 (site)
 
 Suggestion box, on all three surfaces from one file.
