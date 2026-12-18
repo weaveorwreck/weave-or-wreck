@@ -38,6 +38,23 @@ APK, including well-behaved ones. It is not a sign that this build is broken, an
 can suppress it. The only way to remove it is a Play Store listing, which needs a one-time developer
 fee and is not part of this project.
 
+## 1.5 - 18 December 2026
+
+The last three things a portal tester notices, plus an honest notice when 3D is unavailable.
+
+- First-run control overlay: on the first visit the game shows HOW TO PLAY once - arrow keys or A/D
+  to change lane, SPACE for nitro, drag on a phone - and a GOT IT button. It is remembered in
+  localStorage, so it never appears again, and any key or a tap outside dismisses it.
+- Traffic silhouettes: a tall boxy van joins the coupe and the boss car, so the road is no longer one
+  shape in different colours. The van is a real body profile in race3d (MODEL.van has no glTF model,
+  so it is built procedurally), not a scaled coupe.
+- Menu panels: the clay-blue gradient is gone. Cards, tiles, chips and seats are warm ember now, with
+  a hairline warm border, so the interface belongs to the Sunset Run art instead of fighting it.
+- WebGL notice: when the 3D scene cannot start and the game drops to the 2D lane-dodger, a small
+  banner says "3D is not available on this device - running the light version" for six seconds. A
+  tester is never silently shown a simpler game.
+- patch_v15.py is the script; anchors asserted. build.py still produces the shipped file.
+
 ## 1.4 - 18 December 2026
 
 Art direction pass and the portal quality checklist. Same game, same pipeline; the 3D race,
