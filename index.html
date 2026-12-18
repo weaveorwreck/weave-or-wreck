@@ -6903,9 +6903,9 @@ window.TRK = (function () {
     },
     /* a tall boxy van: the traffic mix needs one shape that is obviously not a car */
     van: {
-      len: 5.4, wid: 2.15, wr: 0.44, track: 2.04, wb: 3.30, roofY: 1.34, roofK: 0.97, endK: 0.99,
-      wingW: 0.01, wingD: 0.01, wingY: 0.02,
-      profile: [[-2.70,0.34],[-2.70,1.52],[-2.42,1.70],[1.86,1.72],[2.40,1.30],[2.58,0.62],[2.70,0.40],[2.70,0.34]]
+      len: 5.2, wid: 2.10, wr: 0.42, track: 2.02, wb: 3.20, roofY: 1.40, roofK: 0.95, endK: 0.97,
+      wingW: 0.01, wingD: 0.01, wingY: 0.0, rearGlass: false,
+      profile: [[-2.60,0.32],[-2.60,1.38],[-2.34,1.56],[1.78,1.58],[2.32,1.20],[2.52,0.60],[2.60,0.38],[2.60,0.32]]
     }
   };
 
@@ -6948,8 +6948,10 @@ window.TRK = (function () {
     var glassM = new T.MeshLambertMaterial({ color: 0x0d2230, transparent: true, opacity: 0.92 });
     var ws = new T.Mesh(new T.PlaneGeometry(b.wid * 0.62, 0.62), glassM);
     ws.position.set(0, b.roofY + 0.03, -b.len * 0.12); ws.rotation.x = -0.72; g.add(ws);
-    var rg = new T.Mesh(new T.PlaneGeometry(b.wid * 0.58, 0.52), glassM);
-    rg.position.set(0, b.roofY - 0.02, b.len * 0.26); rg.rotation.x = 0.95; g.add(rg);
+    if (b.rearGlass !== false) {
+      var rg = new T.Mesh(new T.PlaneGeometry(b.wid * 0.58, 0.52), glassM);
+      rg.position.set(0, b.roofY - 0.02, b.len * 0.26); rg.rotation.x = 0.95; g.add(rg);
+    }
     [-1, 1].forEach(function (sgn) {
       var sg = new T.Mesh(new T.PlaneGeometry(b.len * 0.30, 0.30), glassM);
       sg.position.set(sgn * b.wid * 0.395, b.roofY - 0.10, b.len * 0.04);
@@ -7487,7 +7489,7 @@ window.TRK = (function () {
       S.me.userData.glow.scale.set(1.6, 1.75, 1);
     }
     var meRing = new T.Mesh(new T.PlaneGeometry(4.4, 4.4),
-      new T.MeshBasicMaterial({ map: ringTex("#ffe0b0"), transparent: true, opacity: 0.75,
+      new T.MeshBasicMaterial({ map: ringTex(hexRgb("#ffe0b0")), transparent: true, opacity: 0.75,
         blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     meRing.rotation.x = -Math.PI / 2; meRing.position.y = 0.04; meRing.renderOrder = 4;
     S.me.add(meRing);
@@ -10697,7 +10699,35 @@ window.TRK = (function () {
     CG.gameplayStop();
     if (place === 1) { Snd.best(); if (boss || stageNo === 1) CG.happytime(); } else Snd.over();
   }
+  function wowNo3d(level) {
+    var no3d = document.getElementById("wowno3d");
+    if (no3d) {
+      no3d.textContent = "3D is not available on this device - running the light version";
+      no3d.classList.add("show");
+      clearTimeout(wowNo3d.t);
+      wowNo3d.t = setTimeout(function () { no3d.classList.remove("show"); }, 6000);
+    }
+    startRaceLevel(level || SAVE.rlvl || 1, 5);
+  }
+
+  function wowHasGL() {
+    try {
+      var c = document.createElement("canvas");
+      return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
+    } catch (e) { return false; }
+  }
+
   function startRace3D(level) {
+    if (!window.RACE3D || !wowHasGL()) { wowNo3d(level); return; }
+    try { startRace3DReal(level); }
+    catch (err) {
+      try { if (window.RACE3D && RACE3D.stop) RACE3D.stop(); } catch (e2) {}
+      try { if (typeof CG !== "undefined" && CG.gameplayStop) CG.gameplayStop(); } catch (e3) {}
+      wowNo3d(level);
+    }
+  }
+
+  function startRace3DReal(level) {
     if (!window.RACE3D) {
       var no3d = document.getElementById("wowno3d");
       if (no3d) {
