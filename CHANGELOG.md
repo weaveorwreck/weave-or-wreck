@@ -38,6 +38,22 @@ APK, including well-behaved ones. It is not a sign that this build is broken, an
 can suppress it. The only way to remove it is a Play Store listing, which needs a one-time developer
 fee and is not part of this project.
 
+## 1.5b - 18 December 2026
+
+The fix for a regression 1.5 shipped with, and the reason the light race now announces itself.
+
+- Broken 3D race (fixed): 1.5 tinted the player's marker ring with `ringTex("#ffe0b0")`, but `ringTex`
+  takes an rgb triple, so the call threw on the first frame of the 3D start and every player dropped
+  into the top-down race. The call site is now `ringTex(hexRgb("#ffe0b0"))`.
+- The 3D start can no longer fail silently: `startRace3D` checks for a real WebGL context and wraps
+  the 3D start in try/catch, so a device without WebGL, or any error while starting, shows
+  "3D is not available on this device - running the light version" and starts the light race. The
+  1.5 hook only tested `window.RACE3D`, which is always defined, so it never fired.
+- Van: its rear glass plane lay flat across the roof and read as a hole. The van now skips that pane
+  (`rearGlass: false`) and its roof line is lower, so it reads as a boxy van beside the coupes.
+- Patch scripts: `patch_v14c.py` (ring call site), `patch_v15.py` (van), new `patch_v16.py` (WebGL
+  guard and the wrapped 3D start). Build with `apply.sh` then the patches in order, then `build.py`.
+
 ## 1.5 - 18 December 2026
 
 The last three things a portal tester notices, plus an honest notice when 3D is unavailable.
