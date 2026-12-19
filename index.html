@@ -7556,6 +7556,13 @@ window.TRK = (function () {
     var raw = R.clock.getDelta();
     var dt = Math.min(0.05, raw);
     if (raw > 0) { fpsAcc += 1 / raw; fpsN++; if (fpsN >= 30) { window.__fps = Math.round(fpsAcc / fpsN); fpsAcc = 0; fpsN = 0; } }
+    /* one-way quality drop: a slow device keeps the race smooth instead of pretty */
+    if (!R.perfDone && S.t > 3 && window.__fps) {
+      R.perfDone = true;
+      try {
+        if (window.__fps < 40 && R.renderer.getPixelRatio() > 1) { R.renderer.setPixelRatio(1); resize(); }
+      } catch (e) {}
+    }
     update(dt);
     R.renderer.render(R.scene, R.cam);
   }
@@ -12559,7 +12566,7 @@ window.TRK = (function () {
 })();
 
 </script>
-<div id="wowctl" aria-hidden="true">
+<div id="wowctl" aria-hidden="false">
   <div id="wowctlcard">
     <b>HOW TO PLAY</b>
     <div class="wowrow"><span class="wowkey">&#8592; &#8594;</span><span class="wowk">or</span><span class="wowkey">A D</span><span class="wowt">change lane</span></div>
@@ -12575,11 +12582,11 @@ window.TRK = (function () {
   var el = document.getElementById("wowctl"), got = document.getElementById("wowctlgot");
   if (!el || !got) return;
   try { if (localStorage.getItem("wowCtl") === "1") return; } catch (e) {}
-  function shut(){ el.classList.remove("show"); try { localStorage.setItem("wowCtl","1"); } catch(e){} }
+  function shut(){ el.classList.remove("show"); el.setAttribute("aria-hidden","true"); try { localStorage.setItem("wowCtl","1"); } catch(e){} }
   got.addEventListener("click", function(ev){ ev.stopPropagation(); shut(); });
   el.addEventListener("click", function(ev){ if (ev.target === el) shut(); });
   window.addEventListener("keydown", shut, { once: true });
-  setTimeout(function(){ el.classList.add("show"); }, 700);
+  setTimeout(function(){ el.classList.add("show"); el.setAttribute("aria-hidden","false"); }, 700);
 })();
 </script>
 <div id="rot">
