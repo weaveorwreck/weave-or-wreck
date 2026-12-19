@@ -38,6 +38,26 @@ APK, including well-behaved ones. It is not a sign that this build is broken, an
 can suppress it. The only way to remove it is a Play Store listing, which needs a one-time developer
 fee and is not part of this project.
 
+## 1.6 - 19 December 2026
+
+Saturday update: the accessibility fix, one real win for slow machines, and the first APK since the key changed.
+
+- First-run card: the container was marked `aria-hidden="true"`, so a card a player must act on was invisible
+  to screen readers and to accessibility tooling. The flag now follows the card (`false` while it is up,
+  `true` once it is dismissed).
+- Slow devices: after the first three seconds of the 3D race, if the measured frame rate is under 40 the
+  renderer drops to 1x pixel ratio once and stays there. High-DPI phones were paying 2-2.25x the pixels for
+  no visible gain at phone size, which is the cheapest honest win for a weak phone or a portal's test laptop.
+  A fast device is untouched.
+- patch_v17.py is the script for both changes. Verified in headless Chrome at 390x844 and 800x450, and on the
+  live page at 800x450 (stage 1 drives, van and coupes, HUD legible).
+- APK: rebuilt as versionName 1.6 / versionCode 5 and signed with the release key in the studio Drive
+  (certificate SHA-256 6FCB36E5...DA14F). The wrapper, icon and dex are the ones that already ran on the phone;
+  only the manifest version and the bundled index.html changed. NOT device-tested this cycle - there is no
+  Android device or emulator in the workspace, so it was checked structurally (signature, badging, asset size,
+  resource ids) and nothing more. Because the signing key changed, the old app must be uninstalled once before
+  this one installs.
+
 ## 1.5b - 18 December 2026
 
 The fix for a regression 1.5 shipped with, and the reason the light race now announces itself.
