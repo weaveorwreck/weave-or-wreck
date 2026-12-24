@@ -71,8 +71,8 @@ loader.load(url, (gltf)=>{
   root.position.y -= box.min.y;
   root.position.x -= center.x; root.position.z -= center.z;
   scene.add(root);
-  const dist = Math.max(size.x, size.z) * 1.35;
-  cam.position.set(dist*0.62, size.y*1.15, dist*0.72);
+  const dist = Math.max(size.x, size.z) * 2.35;
+  cam.position.set(dist*0.55, size.y*1.35, dist*0.72);
   cam.lookAt(0, size.y*0.45, 0);
   window.__info = {tris: Math.round(tris), size:[+size.x.toFixed(2), +size.y.toFixed(2), +size.z.toFixed(2)]};
   renderer.render(scene, cam);
