@@ -777,7 +777,7 @@
   </div>
   <div class="hfoot">
     <div class="hthemes"><span class="hlbl">THEME</span><div id="hthpal"></div></div>
-    <button id="homehow">HOW TO PLAY</button><a id="wowdl" href="WeaveOrWreck.apk" download="WeaveOrWreck.apk" rel="noopener"><i>&#8615;</i>ANDROID APP</a>
+    <button id="homehow">HOW TO PLAY</button><a id="wowdl" href="https://weaveorwreck.github.io/weave-or-wreck/WeaveOrWreck.apk" download="WeaveOrWreck.apk" rel="noopener"><i>&#8615;</i>ANDROID APP</a>
     <button id="wowsug" type="button" aria-label="Send a suggestion"><i>&#128161;</i>SUGGEST</button>
   </div>
  </div>
@@ -12584,7 +12584,19 @@ window.TRK = (function () {
   try { if (localStorage.getItem("wowCtl") === "1") return; } catch (e) {}
   function shut(){ el.classList.remove("show"); el.setAttribute("aria-hidden","true"); try { localStorage.setItem("wowCtl","1"); } catch(e){} }
   got.addEventListener("click", function(ev){ ev.stopPropagation(); shut(); });
-  el.addEventListener("click", function(ev){ if (ev.target === el) shut(); });
+  /* a first tap on the backdrop usually means the thing behind it: dismiss, then
+     pass the tap through so the Android download and the footer buttons work
+     even while the overlay is still up (the bug where the APK tap did nothing) */
+  el.addEventListener("click", function(ev){
+    if (ev.target !== el) return;
+    var x = ev.clientX, y = ev.clientY;
+    shut();
+    try {
+      var under = document.elementFromPoint(x, y);
+      var hit = under && under.closest ? under.closest("#wowdl,#homehow,#wowsug,#homegarage,#homeRacing,#homeDodge") : null;
+      if (hit) { window.__tapThrough = hit.id || hit.tagName; hit.click(); }
+    } catch (e) {}
+  });
   window.addEventListener("keydown", shut, { once: true });
   setTimeout(function(){ el.classList.add("show"); el.setAttribute("aria-hidden","false"); }, 700);
 })();
