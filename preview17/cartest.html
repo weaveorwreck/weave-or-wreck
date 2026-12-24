@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -52,6 +53,8 @@ function mapMaterial(m, mesh){
 }
 
 const loader = new GLTFLoader();
+const ktx2 = new KTX2Loader().setTranscoderPath('https://unpkg.com/three@0.180.0/examples/jsm/libs/basis/').detectSupport(renderer);
+loader.setKTX2Loader(ktx2);
 const url = new URLSearchParams(location.search).get('m') || 'cars/supercar.glb';
 loader.load(url, (gltf)=>{
   const root = gltf.scene;
