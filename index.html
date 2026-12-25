@@ -6717,7 +6717,7 @@ window.GLTFLoader = GLTFLoader;
 })();
 
 </script>
-<script>window.__GLB={hatch:"cars/hatch.glb",coupe:"cars/coupe.glb",supercar:"cars/supercar.glb",muscle:"cars/muscle.glb",sedan:"cars/sedan.glb",boxtruck:"cars/boxtruck.glb",classiccoupe:"cars/classiccoupe.glb"};window.__GLBQ={hatch:1.0,coupe:1.0,supercar:1.0};</script>
+<script>window.__GLB={classichq:"cars/classichq.glb",hatch:"cars/hatch.glb",coupe:"cars/coupe.glb",supercar:"cars/supercar.glb",muscle:"cars/muscle.glb",sedan:"cars/sedan.glb",boxtruck:"cars/boxtruck.glb",classiccoupe:"cars/classiccoupe.glb"};window.__GLBQ={hatch:1.0,coupe:1.0,supercar:1.0};</script>
 <script>
 /* ===== TRACK: a real path through the world - long straights joined by 2 wide 180-degree sweepers =====
    Everything in the game already works in road space (distance along the track + lateral offset),
@@ -7257,10 +7257,11 @@ window.TRK = (function () {
   }
 
   /* the three game models, and the length each one measures along Z before fitting */
-  var MODEL = { hatch: "hatch", coupe: "coupe", supercar: "supercar", boss: "supercar", van: "boxtruck", muscle: "muscle", sedan: "sedan", classiccoupe: "classiccoupe" };
-  var MODEL_LEN = { hatch: 4.69, coupe: 4.59, supercar: 4.60, muscle: 4.90, sedan: 4.70 };
+  var MODEL = { classichq: "classichq", hatch: "hatch", coupe: "coupe", supercar: "supercar", boss: "supercar", van: "boxtruck", muscle: "muscle", sedan: "sedan", classiccoupe: "classiccoupe" };
+  var MODEL_LEN = { classichq: 4.59, hatch: 4.69, coupe: 4.59, supercar: 4.60, muscle: 4.90, sedan: 4.70 };
   /* same physics box as the coupe, different body: used for the side-by-side comparison */
   try { BODIES.classiccoupe = JSON.parse(JSON.stringify(BODIES.coupe)); } catch (e) {}
+  try { BODIES.classichq = JSON.parse(JSON.stringify(BODIES.coupe)); } catch (e) {}
   window.__makeCar = makeCar; window.__BODIES = BODIES; window.__MODEL_LEN = MODEL_LEN;
 
   /* ---- draw-call reduction: merge a car's static meshes per material ----
@@ -7428,7 +7429,7 @@ window.TRK = (function () {
     car.add(mesh);
   }
 
-  function makeCar(color, dark, scale, bodyName, cheap) {
+  function makeCar(color, dark, scale, bodyName, cheap, paintMul) {
     var name = BODIES[bodyName] ? bodyName : "hatch";
     var mk = MODEL[name] || "hatch";
     var src = CARS[mk];
@@ -7454,14 +7455,18 @@ window.TRK = (function () {
         var toPaint = function (src2) {
           if (!src2) return null;
           if (!(src2.name === "body" || /paint/i.test(src2.name || ""))) return null;
+          /* car paint is authored darker than it looks: the sun adds the rest back.
+             Keep the hue he tapped, drop the linear value, so the swatch is what you see on screen. */
+          var _pc = new T.Color(color);
+          _pc.multiplyScalar(0.35 * (paintMul || 1));
           var paint = new T.MeshPhysicalMaterial({
-            color: new T.Color(color),
-            metalness: 0.62,
-            roughness: 0.26,
-            envMapIntensity: 1.35,
-            clearcoat: 0.9,
-            clearcoatRoughness: 0.18,
-            side: src2.side,
+            color: _pc,
+            metalness: 0.35,
+            roughness: 0.30,
+            envMapIntensity: 0.85,
+            clearcoat: 0.8,
+            clearcoatRoughness: 0.04,
+            side: T.FrontSide,   /* imported bodies are double-sided; back faces read as a ghostly shell */
             transparent: !!src2.transparent,
             opacity: src2.opacity === undefined ? 1 : src2.opacity
           });
@@ -7488,12 +7493,12 @@ window.TRK = (function () {
       if (n.isMesh && n.material && /glass|window/i.test(n.material.name || "")) {
         n.material = n.material.clone();
         n.material.transparent = true;
-        n.material.opacity = 0.45;
-        n.material.color = new T.Color(0x0a1826);
-        if ("metalness" in n.material) { n.material.metalness = 0.9; n.material.roughness = 0.08; }
-        if ("envMapIntensity" in n.material) { n.material.envMapIntensity = 1.6; }
+        n.material.opacity = 0.22;
+        n.material.color = new T.Color(0x223442);
+        if ("metalness" in n.material) { n.material.metalness = 0.10; n.material.roughness = 0.16; }
+        if ("envMapIntensity" in n.material) { n.material.envMapIntensity = 0.9; }
       }
-      if (n.isMesh && n.material && /chrome|trim|metal/i.test(n.material.name || "")) {
+      if (n.isMesh && n.material && /chrome|metal/i.test(n.material.name || "")) {
         n.material = n.material.clone();
         if ("metalness" in n.material) { n.material.metalness = 0.95; n.material.roughness = 0.18; }
         if ("envMapIntensity" in n.material) { n.material.envMapIntensity = 1.5; }
@@ -7518,7 +7523,11 @@ window.TRK = (function () {
       }
     });
     g.add(m);
-    if (!cheap) {
+    var _matCount = 0;
+    m.traverse(function (n) { if (n.isMesh && n.material) _matCount += (Array.isArray(n.material) ? n.material.length : 1); });
+    /* a high-detail body (8+ materials) already carries its own panel separation; merging
+       collapses it into one averaged shell and the car goes soft and pale */
+    if (!cheap && _matCount < 8) {
       try { mergeCarByMaterial(m); } catch (e) {}
       /* keep the paint, the glass and the wheels; collapse the trim and detail parts */
       try {
@@ -7528,6 +7537,38 @@ window.TRK = (function () {
         });
       } catch (e) {}
     }
+    /* guard: a merged shell can come out with an empty baked-colour attribute, and a
+       white material times zero vertex colour renders black. Detect it and fall back
+       to a flat painted material so the car keeps its colour. */
+    (function () {
+      m.traverse(function (n) {
+        if (!n.isMesh || !n.material || !n.material.vertexColors) return;
+        var ca = n.geometry && n.geometry.attributes && n.geometry.attributes.color;
+        var ok = false;
+        if (ca) {
+          var step = Math.max(1, Math.floor(ca.count / 48));
+          for (var q = 0; q < ca.count; q += step) {
+            if (ca.getX(q) > 0.004 || ca.getY(q) > 0.004 || ca.getZ(q) > 0.004) { ok = true; break; }
+          }
+        }
+        if (!ok) {
+          n.material.vertexColors = false;
+          n.material.color = new T.Color(/body|paint/i.test(n.material.name || "") ? color : 0xffffff);
+          n.material.needsUpdate = true;
+        }
+      });
+    })();
+    /* the merged shell carries the car's colour: paint the biggest opaque body mesh */
+    (function () {
+      var big = null, bv = 0;
+      m.traverse(function (n) {
+        if (!n.isMesh || !n.material || n.material.transparent) return;
+        if (!/body|paint/i.test(n.material.name || "")) return;
+        var c = (n.geometry.attributes.position && n.geometry.attributes.position.count) || 0;
+        if (c > bv) { bv = c; big = n; }
+      });
+      if (big) { big.material.vertexColors = false; big.material.color = new T.Color(color).multiplyScalar(paintMul ? 0.35 * paintMul : 1); big.material.needsUpdate = true; }
+    })();
     g.userData.wheels = wheels;
     g.userData.glb = true;
     var glow = new T.Mesh(new T.PlaneGeometry(5.4, 6.6),
@@ -8123,7 +8164,7 @@ window.TRK = (function () {
       R.renderer.shadowMap.enabled = true;           /* the tier turns this off if fps sags */
       R.renderer.shadowMap.type = T.PCFShadowMap;
       R.renderer.toneMapping = T.ACESFilmicToneMapping;   /* filmic grade: highlights roll off instead of clipping */
-      R.renderer.toneMappingExposure = 1.08;
+      R.renderer.toneMappingExposure = 1.0;    /* deliberate: ACES, with the studio env doing the paint */
       R.scene = new T.Scene();
       R.scene.fog = new T.Fog(HORIZON, 60, 300);
       R.cam = new T.PerspectiveCamera(62, 1, 0.1, 900);
@@ -8174,7 +8215,7 @@ window.TRK = (function () {
     buildWorld();
     var colors = [0x4deaff, 0xff3fb0, 0x8cff78, 0xffcf5e, 0xff6aa8, 0xb48cff];
     /* the player's own car is never merged: it is one car, and the merge cost it its paint */
-    S.me = makeCar(opts.color || colors[0], 0x0a2a38, 1, opts.body || "hatch", true);
+    S.me = makeCar(opts.color || colors[0], 0x0a2a38, 1, opts.body || "hatch", true, 1.52);
     S.playerBody = opts.body || "hatch";
     S.me.position.set(S.off, 0, 0);
     /* the player must never be confused with a rival: bright underglow plus a fixed marker ring */
@@ -8200,8 +8241,9 @@ window.TRK = (function () {
     S.cars = [];
     var rivals = (S.stage === 3) ? 1 : 4;
     for (var i = 0; i < rivals; i++) {
+      var _rbody = S.stage === 3 ? "boss" : (i % 3 === 0 ? "van" : "classiccoupe");
       var mesh = makeCar(S.stage === 3 ? 0x8c5cff : colors[(i + 1) % colors.length], 0x0e0e16, S.stage === 3 ? 1.55 : 1,
-        S.stage === 3 ? "boss" : (i % 3 === 0 ? "van" : (S.playerBody || "coupe")), true);
+        _rbody, true);
       if (mesh.userData.glow) mesh.userData.glow.material.opacity = 0.22;
       if (!window.__nocollapse) collapseForRival(mesh);
       mesh.position.set(laneX(i % LANES), 0, -7 - i * 6);
@@ -8247,8 +8289,9 @@ window.TRK = (function () {
     R.renderer.setSize(w, h, false);
     R.cam.aspect = w / h;
     R.port = (w / h) < 1;
-    if (R.port) { R.cam.fov = 84; R.cy = 9.6; R.cz = 13.2; R.cl = 2.5; R.cfz = -17; }
-    else { R.cam.fov = 62; R.cy = 2.72; R.cz = 7.15; R.cl = 0.98; R.cfz = -13; }
+    /* closer and lower so the car is the subject: numbers from the Gemini pass, portrait pulled back a little for the narrow frame */
+    if (R.port) { R.cam.fov = 68; R.cy = 5.2; R.cz = 8.6; R.cl = 1.35; R.cfz = -11; }
+    else { R.cam.fov = 52; R.cy = 1.85; R.cz = 4.5; R.cl = 1.10; R.cfz = -6.5; }
     R.cam.updateProjectionMatrix();
   }
 
@@ -8343,6 +8386,30 @@ window.TRK = (function () {
     w = TRK.world(S.dist, S.off);
     S.me.position.x = w.x; S.me.position.z = w.z;
     S.me.rotation.y = -w.th - (S.steerVis || 0) * 0.05;
+    /* ---- weight: the car leans into a corner, squats on power, dives on the brakes ---- */
+    (function () {
+      var lean = (S.steerVis || 0);
+      S.meRoll = (S.meRoll || 0) * 0.84 + lean * 0.16;
+      S.me.rotation.z = -S.meRoll * 0.26;
+      var dv = ((S.speed || 0) - (S.prevSpeed || 0));
+      S.prevSpeed = S.speed || 0;
+      var acc = Math.max(-1, Math.min(1, dv * 0.10));
+      S.mePitch = (S.mePitch || 0) * 0.86 + acc * 0.14;
+      S.me.rotation.x = -S.mePitch * 0.055;
+      var sp = Math.min(1, (S.speed || 0) / (S.maxSpeed || 52));
+      S.bobT = (S.bobT || 0) + 0.016 * (7 + sp * 9);
+      S.me.position.y = Math.sin(S.bobT) * 0.018 * sp + Math.sin(S.bobT * 2.7) * 0.006 * sp;
+      /* front wheels follow the steering input */
+      var wh = S.me.userData && S.me.userData.wheels;
+      if (wh && wh.length) {
+        for (var wi = 0; wi < wh.length; wi++) {
+          var wm = wh[wi];
+          if (!wm) continue;
+          if (!wm.userData.baseY) wm.userData.baseY = wm.rotation.y || 0;
+          if (wm.position.z < 0) wm.rotation.y = wm.userData.baseY + (S.steerVis || 0) * 0.42;
+        }
+      }
+    })();
     function put(obj, d, off, extra) {
       p = TRK.world(d, off);
       obj.position.x = p.x; obj.position.z = p.z;
@@ -8501,11 +8568,15 @@ window.TRK = (function () {
     var cfx = Math.sin(S.camTh), cfz2 = -Math.cos(S.camTh);
     R.cam.position.x = carP.x - cfx * back + (R.heroX || 0);
     R.cam.position.z = carP.z - cfz2 * back;
-    R.cam.position.y = R.cy + (S.shake > 0 ? Math.sin(S.t * 40) * 0.18 * S.shake : 0);
+    var _sp = Math.min(1, (S.speed || 0) / (S.maxSpeed || 52));
+    R.cam.position.y = R.cy + (S.shake > 0 ? Math.sin(S.t * 40) * 0.18 * S.shake : 0)
+      + Math.sin(S.t * 21.3) * 0.030 * _sp + Math.sin(S.t * 6.1) * 0.018 * _sp;
+    R.cam.position.x += Math.sin(S.t * 15.7) * 0.026 * _sp;
     var aheadL = -R.cfz;
     R.cam.lookAt(carP.x + cfx * aheadL + S.off * (R.port ? 0.78 : 0.35), R.cl, carP.z + cfz2 * aheadL);
-    var baseFov = R.port ? 84 : 62;
-    var wantFov = baseFov + Math.min(9, S.speed * 0.16);
+    R.cam.rotation.z = -(S.meRoll || 0) * 0.14;   /* the camera leans a little with the car */
+    var baseFov = R.port ? 68 : 52;
+    var wantFov = baseFov + Math.min(12, S.speed * 0.22);
     if (Math.abs(R.cam.fov - wantFov) > 0.25) { R.cam.fov = wantFov; R.cam.updateProjectionMatrix(); }
 
     if (S.onHud) S.onHud({
@@ -8525,6 +8596,69 @@ window.TRK = (function () {
 
   /* ---------- garage showroom: its own canvas, its own renderer ---------- */
   var SH = { renderer: null, scene: null, cam: null, raf: 0, car: null, t: 0, key: "" };
+  /* a studio sky for the showroom and hero: soft horizontal light bands in an equirect
+     map become the long, soft reflection bands that run along a car's flanks in real
+     photography. Generated in code, no image files. */
+  var STUDIO_ENV = null;
+  var STUDIO_TEX = null;
+  /* Poly Haven "studio_small_09" (CC0), converted to a 2048x1024 equirect jpg: real softboxes
+     for the paint to reflect instead of a painted gradient */
+  function studioEnv(renderer) {
+    if (STUDIO_ENV) return STUDIO_ENV;
+    if (!STUDIO_TEX) {
+      try {
+        STUDIO_TEX = new T.TextureLoader().load("cars/studio.jpg");
+        STUDIO_TEX.mapping = T.EquirectangularReflectionMapping;
+        STUDIO_TEX.colorSpace = T.SRGBColorSpace;
+        STUDIO_ENV = null;
+        var _pg0 = new T.PMREMGenerator(renderer);
+        STUDIO_ENV = _pg0.fromEquirectangular(STUDIO_TEX).texture;
+        _pg0.dispose();
+        return STUDIO_ENV;
+      } catch (e) { STUDIO_TEX = null; }
+    }
+    var w = 1024, h = 512;
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var g = c.getContext("2d");
+    var grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0.00, "#0a0f18");
+    grad.addColorStop(0.34, "#22303f");
+    grad.addColorStop(0.46, "#e8f1fb");
+    grad.addColorStop(0.52, "#b9c9d8");
+    grad.addColorStop(0.62, "#2a3542");
+    grad.addColorStop(1.00, "#070a10");
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    /* three soft light strips: long highlights along the shoulder, the sill and the roof */
+    function strip(y, hh, alpha, tint) {
+      var lg = g.createLinearGradient(0, y - hh, 0, y + hh);
+      lg.addColorStop(0, "rgba(" + tint + ",0)");
+      lg.addColorStop(0.5, "rgba(" + tint + "," + alpha + ")");
+      lg.addColorStop(1, "rgba(" + tint + ",0)");
+      g.fillStyle = lg; g.fillRect(0, y - hh, w, hh * 2);
+    }
+    strip(h * 0.40, 34, 0.95, "255,255,255");
+    strip(h * 0.47, 20, 0.75, "235,245,255");
+    strip(h * 0.30, 26, 0.35, "200,220,240");
+    /* two vertical soft boxes: the side highlights that draw the shoulder line */
+    function box(x, ww, alpha) {
+      var lg = g.createLinearGradient(x - ww, 0, x + ww, 0);
+      lg.addColorStop(0, "rgba(255,255,255,0)");
+      lg.addColorStop(0.5, "rgba(255,255,255," + alpha + ")");
+      lg.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = lg; g.fillRect(x - ww, 0, ww * 2, h * 0.6);
+    }
+    box(w * 0.18, 70, 0.55); box(w * 0.72, 60, 0.42);
+    var tex = new T.CanvasTexture(c);
+    tex.mapping = T.EquirectangularReflectionMapping;
+    tex.colorSpace = T.SRGBColorSpace;
+    try {
+      var pg = new T.PMREMGenerator(renderer);
+      STUDIO_ENV = pg.fromEquirectangular(tex).texture;
+      pg.dispose();
+    } catch (e) { STUDIO_ENV = tex; }
+    tex.dispose();
+    return STUDIO_ENV;
+  }
   function showroom(canvas, opts) {
     opts = opts || {};
     if (!canvas) return;
@@ -8532,39 +8666,70 @@ window.TRK = (function () {
     if (!SH.renderer) {
       SH.renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
       SH.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      SH.renderer.toneMapping = T.ACESFilmicToneMapping;
+      SH.renderer.toneMappingExposure = 1.0;
       SH.scene = new T.Scene();
       SH.cam = new T.PerspectiveCamera(32, w / h, 0.1, 80);
-      var disc = new T.Mesh(new T.CylinderGeometry(2.45, 2.6, 0.2, 44), new T.MeshStandardMaterial({ color: 0x0c1320 , metalness: 0.1, roughness: 0.7}));
-      disc.position.y = -0.1; SH.scene.add(disc);
-      var rimA = new T.Mesh(new T.TorusGeometry(2.46, 0.045, 6, 56), new T.MeshBasicMaterial({ color: 0x2bd8ff }));
-      rimA.rotation.x = Math.PI / 2; rimA.position.y = 0.01; SH.scene.add(rimA);
-      var rimB = new T.Mesh(new T.TorusGeometry(1.75, 0.028, 6, 44), new T.MeshBasicMaterial({ color: 0xff3fb0 }));
-      rimB.rotation.x = Math.PI / 2; rimB.position.y = 0.012; SH.scene.add(rimB);
-      SH.scene.add(new T.HemisphereLight(0xcfeaff, 0x1c0d2e, 1.15));
-      var k1 = new T.DirectionalLight(0xffffff, 1.6); k1.position.set(3.2, 6, 4.2); SH.scene.add(k1);
-      var k2 = new T.DirectionalLight(0x2bd8ff, 0.85); k2.position.set(-5, 2.4, -3.2); SH.scene.add(k2);
-      var k3 = new T.DirectionalLight(0xff3fb0, 0.75); k3.position.set(0.5, 1.6, -6); SH.scene.add(k3);
+      /* studio floor: dark, glossy, so the car has something to sit on and a soft reflection */
+      var disc = new T.Mesh(new T.CylinderGeometry(3.6, 3.8, 0.14, 64),
+        new T.MeshStandardMaterial({ color: 0x0b0e13, metalness: 0.92, roughness: 0.24, transparent: true, opacity: 0.94 }));
+      disc.position.y = -0.07; SH.scene.add(disc);
+      SH.floor = disc;
+      /* neutral backdrop, a soft vertical gradient */
+      var bc = document.createElement("canvas"); bc.width = 8; bc.height = 256;
+      var bg2 = bc.getContext("2d"); var bgG = bg2.createLinearGradient(0, 0, 0, 256);
+      bgG.addColorStop(0, "#0a0c10"); bgG.addColorStop(0.35, "#0e1116"); bgG.addColorStop(0.62, "#080a0d"); bgG.addColorStop(1, "#030406");
+      bg2.fillStyle = bgG; bg2.fillRect(0, 0, 8, 256);
+      SH.scene.background = new T.CanvasTexture(bc);
+      SH.scene.add(new T.HemisphereLight(0xdfe9f5, 0x0b0e13, 0.35));
+      /* key from above and slightly behind, one soft fill, no colour bleed */
+      var k1 = new T.DirectionalLight(0xffffff, 2.2); k1.position.set(2.4, 7.2, -4.6); SH.scene.add(k1);
+      var k2 = new T.DirectionalLight(0xdce8f6, 0.55); k2.position.set(-5.5, 2.2, 3.6); SH.scene.add(k2);
+      var k3 = new T.DirectionalLight(0xffffff, 0.35); k3.position.set(0, 1.2, 7); SH.scene.add(k3);
       SH.turntable = new T.Group(); SH.scene.add(SH.turntable);
+      try { SH.scene.environment = studioEnv(SH.renderer); } catch (e) {}
     }
     SH.renderer.setSize(w, h, false);
     SH.cam.aspect = w / h;
     var asp = w / h, dd = asp > 2.4 ? 1.12 : asp > 1.6 ? 1.06 : 1.0;
-    SH.cam.position.set(3.45 * dd, 1.72 * dd, -3.85 * dd);
-    SH.cam.lookAt(0, 0.50, 0.08);
+    SH.cam.position.set(2.95 * dd, 1.42 * dd, -3.30 * dd);
+    SH.cam.lookAt(0, 0.46, 0.05);
     SH.cam.updateProjectionMatrix();
     var key = (opts.body || "hatch") + ":" + (opts.color || 0);
-    if (key !== SH.key) {
+    /* if the first draw happened before the imported bodies finished loading, the
+       showroom got the procedural fallback; rebuild it the moment the real model lands */
+    var _shMk = MODEL[(opts.body || "hatch")] || "hatch";
+    if (key !== SH.key || (SH.car && !SH.car.userData.glb && CARS[_shMk])) {
       SH.key = key;
       if (SH.car) { SH.turntable.remove(SH.car); disposeTree(SH.car); }
       SH.car = makeCar(opts.color || 0x4deaff, 0x0a2a38, 1, opts.body || "hatch", true);
       SH.car.position.set(0, 0.02, 0);
       SH.turntable.add(SH.car);
+      /* a faint mirrored copy under the floor is what reads as a studio reflection */
+      try {
+        if (SH.ghost) { SH.turntable.remove(SH.ghost); disposeTree(SH.ghost); }
+        SH.ghost = SH.car.clone(true);
+        SH.ghost.scale.y *= -1;
+        SH.ghost.position.set(0, -0.02, 0);
+        SH.ghost.traverse(function (n) {
+          if (!n.isMesh || !n.material) return;
+          var mm = Array.isArray(n.material) ? n.material : [n.material];
+          var out2 = mm.map(function (m2) {
+            var c2 = m2.clone(); c2.transparent = true; c2.opacity = 0.16; c2.depthWrite = false;
+            if (c2.color) c2.color.multiplyScalar(0.55);
+            return c2;
+          });
+          n.material = Array.isArray(n.material) ? out2 : out2[0];
+          n.renderOrder = -1;
+        });
+        SH.turntable.add(SH.ghost);
+      } catch (e) {}
     }
     if (!SH.raf) {
       var step = function () {
         SH.raf = requestAnimationFrame(step);
         SH.t += 0.006;
-        SH.turntable.rotation.y = Math.sin(SH.t) * 0.6;
+        SH.turntable.rotation.y = 1.60 + Math.sin(SH.t) * 0.30;   /* front three-quarter, swinging */
         SH.renderer.render(SH.scene, SH.cam);
       };
       step();
@@ -8581,19 +8746,25 @@ window.TRK = (function () {
     if (!HH.renderer) {
       HH.renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
       HH.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      HH.renderer.toneMapping = T.ACESFilmicToneMapping;
+      HH.renderer.toneMappingExposure = 1.0;
       HH.scene = new T.Scene();
       HH.cam = new T.PerspectiveCamera(30, w / h, 0.1, 80);
-      var disc = new T.Mesh(new T.CylinderGeometry(2.45, 2.6, 0.2, 44), new T.MeshStandardMaterial({ color: 0x0c1320, metalness: 0.1, roughness: 0.7 }));
-      disc.position.y = -0.1; HH.scene.add(disc);
-      var rimA = new T.Mesh(new T.TorusGeometry(2.46, 0.045, 6, 56), new T.MeshBasicMaterial({ color: 0x2bd8ff }));
-      rimA.rotation.x = Math.PI / 2; rimA.position.y = 0.01; HH.scene.add(rimA);
-      var rimB = new T.Mesh(new T.TorusGeometry(1.75, 0.028, 6, 44), new T.MeshBasicMaterial({ color: 0xff3fb0 }));
-      rimB.rotation.x = Math.PI / 2; rimB.position.y = 0.012; HH.scene.add(rimB);
-      HH.scene.add(new T.HemisphereLight(0xcfeaff, 0x1c0d2e, 1.05));
-      var k1 = new T.DirectionalLight(0xffffff, 1.7); k1.position.set(3.2, 6, 4.2); HH.scene.add(k1);
-      var k2 = new T.DirectionalLight(0x2bd8ff, 0.9); k2.position.set(-5, 2.4, -3.2); HH.scene.add(k2);
-      var k3 = new T.DirectionalLight(0xff3fb0, 0.8); k3.position.set(0.5, 1.6, -6); HH.scene.add(k3);
+      /* same neutral studio as the garage: no coloured rings, glossy floor, soft key */
+      var disc = new T.Mesh(new T.CylinderGeometry(3.6, 3.8, 0.14, 64),
+        new T.MeshStandardMaterial({ color: 0x0b0e13, metalness: 0.92, roughness: 0.24, transparent: true, opacity: 0.94 }));
+      disc.position.y = -0.07; HH.scene.add(disc);
+      var bc = document.createElement("canvas"); bc.width = 8; bc.height = 256;
+      var bg2 = bc.getContext("2d"); var bgG = bg2.createLinearGradient(0, 0, 0, 256);
+      bgG.addColorStop(0, "#0a0c10"); bgG.addColorStop(0.35, "#0e1116"); bgG.addColorStop(0.62, "#080a0d"); bgG.addColorStop(1, "#030406");
+      bg2.fillStyle = bgG; bg2.fillRect(0, 0, 8, 256);
+      HH.scene.background = new T.CanvasTexture(bc);
+      HH.scene.add(new T.HemisphereLight(0xdfe9f5, 0x0b0e13, 0.35));
+      var k1 = new T.DirectionalLight(0xffffff, 2.2); k1.position.set(2.4, 7.2, -4.6); HH.scene.add(k1);
+      var k2 = new T.DirectionalLight(0xdce8f6, 0.55); k2.position.set(-5.5, 2.2, 3.6); HH.scene.add(k2);
+      var k3 = new T.DirectionalLight(0xffffff, 0.35); k3.position.set(0, 1.2, 7); HH.scene.add(k3);
       HH.tt = new T.Group(); HH.scene.add(HH.tt);
+      try { HH.scene.environment = studioEnv(HH.renderer); } catch (e) {}
     }
     HH.renderer.setSize(w, h, false);
     HH.cam.aspect = w / h;
@@ -8602,12 +8773,31 @@ window.TRK = (function () {
     HH.cam.lookAt(0, 0.46, 0.05);
     HH.cam.updateProjectionMatrix();
     var key = (opts.body || "hatch") + ":" + (opts.color || 0);
-    if (key !== HH.key) {
+    var _hhMk = MODEL[(opts.body || "hatch")] || "hatch";
+    if (key !== HH.key || (HH.car && !HH.car.userData.glb && CARS[_hhMk])) {
       HH.key = key;
       if (HH.car) { HH.tt.remove(HH.car); disposeTree(HH.car); }
       HH.car = makeCar(opts.color || 0x4deaff, 0x0a2a38, 1, opts.body || "hatch", true);
       HH.car.position.set(0, 0.02, 0);
       HH.tt.add(HH.car);
+      try {
+        if (HH.ghost) { HH.tt.remove(HH.ghost); disposeTree(HH.ghost); }
+        HH.ghost = HH.car.clone(true);
+        HH.ghost.scale.y *= -1;
+        HH.ghost.position.set(0, -0.02, 0);
+        HH.ghost.traverse(function (n) {
+          if (!n.isMesh || !n.material) return;
+          var mm = Array.isArray(n.material) ? n.material : [n.material];
+          var out2 = mm.map(function (m2) {
+            var c2 = m2.clone(); c2.transparent = true; c2.opacity = 0.16; c2.depthWrite = false;
+            if (c2.color) c2.color.multiplyScalar(0.55);
+            return c2;
+          });
+          n.material = Array.isArray(n.material) ? out2 : out2[0];
+          n.renderOrder = -1;
+        });
+        HH.tt.add(HH.ghost);
+      } catch (e) {}
     }
     if (!HH.raf) {
       var step = function () {
@@ -8993,7 +9183,7 @@ window.TRK = (function () {
   /* the ladder climbs from a cheap hatch to a hypercar: every step up costs more and looks it.
      ids are kept from earlier saves so nobody loses the car they already own. */
   var VEHICLES = [
-    { id: "hatch",   name: "City Hatch",  type: "car",  price: 0,     lvl: 1, a: "#4deaff", b: "#0a6d8a", wf: 0.60, speed: 1.00, steer: 1.00, hit: 0.74 },
+    { id: "hatch",   name: "Classic Coupe", type: "car", price: 0,     lvl: 1, a: "#4deaff", b: "#0a6d8a", wf: 0.60, speed: 1.00, steer: 1.00, hit: 0.74 },
     { id: "scoot",   name: "Starter Bike", type: "bike", price: 0,    lvl: 1, a: "#9fb4d8", b: "#33415e", wf: 0.42, speed: 1.04, steer: 1.22, hit: 0.96 },
     { id: "courier", name: "Courier Bike", type: "bike", price: 450,  lvl: 3, a: "#b4ff5c", b: "#2f6b12", wf: 0.40, speed: 1.10, steer: 1.28, hit: 0.98 },
     { id: "cab",     name: "GT Coupe",    type: "car",  price: 1800,  lvl: 5, a: "#ffcf5e", b: "#7d5200", wf: 0.64, speed: 0.99, steer: 0.94, hit: 0.72 },
@@ -9929,7 +10119,7 @@ window.TRK = (function () {
     var _hv = vehicle();
     if (window.RACE3D && RACE3D.heroShow && _hv.type === "car") {
       var hc = vehCol(_hv);
-      RACE3D.heroShow(cvs, { color: parseInt(String(hc.a).replace("#", ""), 16) || 0x4deaff, body: bodyFor(_hv) });
+      RACE3D.heroShow(cvs, { color: parseInt(String(hc.a).replace("#", ""), 16) || 0x4deaff, body: previewBody(_hv) });
       return;
     }
     /* bikes have no 3D body yet, so they keep the flat preview rather than a car standing in for one */
@@ -9960,8 +10150,16 @@ window.TRK = (function () {
   }
 
   /* body shape follows the garage ladder: starter hatch, middle coupe, top supercar */
+  /* the shop window shows the player's car at the highest detail level we ship */
+  function previewBody(v) {
+    if (!v || v.type !== "car") return "hatch";
+    return "classichq";
+  }
+  /* the one place a vehicle gets its 3D body. Keep this out of the VEHICLES literal and out
+     of a separate table: this runs during the first UI build, before later vars are assigned. */
   function bodyFor(v) {
     if (!v || v.type !== "car") return "hatch";
+    if (v.id === "hatch") return "classichq";        /* starter drives the high-detail body */
     if (v.body && BODIES[v.body]) return v.body;      /* explicit shape wins */
     var p = v.price || 0;
     return p >= 3000 ? "supercar" : (p >= 1500 ? "coupe" : "hatch");
@@ -10109,7 +10307,7 @@ window.TRK = (function () {
       var scol = vehCol(sv);
       RACE3D.showroom(cvs, {
         color: parseInt(String(scol.a).replace("#", ""), 16) || 0x4deaff,
-        body: bodyFor(sv)
+        body: previewBody(sv)
       });
       use3d = true;
     }
