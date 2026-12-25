@@ -7439,25 +7439,43 @@ window.TRK = (function () {
        the extra factor dequantizes the 16-bit positions baked into the model */
     var qs = (window.__GLBQ && window.__GLBQ[mk]) || 1;
     m.scale.setScalar((BODIES[name].len / MODEL_LEN[mk]) * qs);
+    /* sit the model on the road: some imported bodies have their origin at the centre,
+       so without this the van rides half a metre under the tarmac */
+    try {
+      m.updateMatrixWorld(true);
+      var _bb = new T.Box3().setFromObject(m);
+      if (isFinite(_bb.min.y) && Math.abs(_bb.min.y) > 0.01) m.position.y -= _bb.min.y;
+    } catch (e) {}
     var wheels = [];
     m.traverse(function (n) {
-      if (n.isMesh && n.material && (n.material.name === "body" || /paint/i.test(n.material.name || ""))) {
-        /* clearcoated paint: the imported material is flat, so give the body a
-           real coat and let the generated sky environment reflect in it */
-        var src2 = n.material;
-        var paint = new T.MeshPhysicalMaterial({
-          color: new T.Color(color),
-          metalness: 0.62,
-          roughness: 0.26,
-          envMapIntensity: 1.35,
-          clearcoat: 0.9,
-          clearcoatRoughness: 0.18,
-          side: src2.side,
-          transparent: !!src2.transparent,
-          opacity: src2.opacity === undefined ? 1 : src2.opacity
-        });
-        paint.name = "body";
-        n.material = paint;
+      /* a mesh can carry one material or an array of them; the imported shell is an array,
+         and testing n.material.name on an array silently skipped the whole body panel */
+      if (n.isMesh && n.material) {
+        var toPaint = function (src2) {
+          if (!src2) return null;
+          if (!(src2.name === "body" || /paint/i.test(src2.name || ""))) return null;
+          var paint = new T.MeshPhysicalMaterial({
+            color: new T.Color(color),
+            metalness: 0.62,
+            roughness: 0.26,
+            envMapIntensity: 1.35,
+            clearcoat: 0.9,
+            clearcoatRoughness: 0.18,
+            side: src2.side,
+            transparent: !!src2.transparent,
+            opacity: src2.opacity === undefined ? 1 : src2.opacity
+          });
+          paint.name = "body";
+          return paint;
+        };
+        if (Array.isArray(n.material)) {
+          var arr = n.material.slice(), changed = false;
+          for (var ai = 0; ai < arr.length; ai++) { var pp = toPaint(arr[ai]); if (pp) { arr[ai] = pp; changed = true; } }
+          if (changed) n.material = arr;
+        } else {
+          var pp2 = toPaint(n.material);
+          if (pp2) n.material = pp2;
+        }
       }
       /* the detailed model's rear is mostly carbon and trim; carry a darkened body colour
          into it so the back of the car still reads as the car at chase distance */
@@ -7489,10 +7507,15 @@ window.TRK = (function () {
        body panel). Left white it covers the painted shell, and once the trim is merged the
        white gets baked into vertex colours, so tint it before anything is merged. */
     m.traverse(function (n) {
-      if (!n.isMesh || !n.material || !n.material.color) return;
-      var nm = n.material.name || "";
-      if (/glass|window|tire|tyre|rim|chrome|lamp|light|mirror|leather|interior|trim/i.test(nm)) return;
-      if (n.material.color.getHex() === 0xffffff) n.material.color.setHex(color);
+      if (!n.isMesh || !n.material) return;
+      var mats = Array.isArray(n.material) ? n.material : [n.material];
+      for (var mi = 0; mi < mats.length; mi++) {
+        var mt = mats[mi];
+        if (!mt || !mt.color) continue;
+        var nm = mt.name || "";
+        if (/glass|window|tire|tyre|rim|chrome|lamp|light|mirror|leather|interior|trim/i.test(nm)) continue;
+        if (mt.color.getHex() === 0xffffff) mt.color.setHex(color);
+      }
     });
     g.add(m);
     if (!cheap) {
@@ -8150,7 +8173,8 @@ window.TRK = (function () {
     }
     buildWorld();
     var colors = [0x4deaff, 0xff3fb0, 0x8cff78, 0xffcf5e, 0xff6aa8, 0xb48cff];
-    S.me = makeCar(opts.color || colors[0], 0x0a2a38, 1, opts.body || "hatch");
+    /* the player's own car is never merged: it is one car, and the merge cost it its paint */
+    S.me = makeCar(opts.color || colors[0], 0x0a2a38, 1, opts.body || "hatch", true);
     S.playerBody = opts.body || "hatch";
     S.me.position.set(S.off, 0, 0);
     /* the player must never be confused with a rival: bright underglow plus a fixed marker ring */
@@ -8532,7 +8556,7 @@ window.TRK = (function () {
     if (key !== SH.key) {
       SH.key = key;
       if (SH.car) { SH.turntable.remove(SH.car); disposeTree(SH.car); }
-      SH.car = makeCar(opts.color || 0x4deaff, 0x0a2a38, 1, opts.body || "hatch");
+      SH.car = makeCar(opts.color || 0x4deaff, 0x0a2a38, 1, opts.body || "hatch", true);
       SH.car.position.set(0, 0.02, 0);
       SH.turntable.add(SH.car);
     }
@@ -8581,7 +8605,7 @@ window.TRK = (function () {
     if (key !== HH.key) {
       HH.key = key;
       if (HH.car) { HH.tt.remove(HH.car); disposeTree(HH.car); }
-      HH.car = makeCar(opts.color || 0x4deaff, 0x0a2a38, 1, opts.body || "hatch");
+      HH.car = makeCar(opts.color || 0x4deaff, 0x0a2a38, 1, opts.body || "hatch", true);
       HH.car.position.set(0, 0.02, 0);
       HH.tt.add(HH.car);
     }
@@ -9470,7 +9494,7 @@ window.TRK = (function () {
     hideHint();
     Snd.stopEngine();
     /* the city runs behind the menu: the first frame a reviewer sees is the game, not a black panel */
-    try { if (window.RACE3D && RACE3D.menuBackdrop) RACE3D.menuBackdrop({ stage: ((SAVE.rlvl || 1) - 1) % 3 + 1, color: vehCol(vehicle()), body: bodyFor(vehicle()) }); } catch (e) {}
+    try { if (window.RACE3D && RACE3D.menuBackdrop) RACE3D.menuBackdrop({ stage: ((SAVE.rlvl || 1) - 1) % 3 + 1, color: (parseInt(String(vehCol(vehicle()).a).replace("#", ""), 16) || 0x4deaff), body: bodyFor(vehicle()) }); } catch (e) {}
   }
 
   function startRun(modeId) {
