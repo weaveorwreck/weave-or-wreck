@@ -13059,7 +13059,7 @@ body:not(.portrait) #home .hfoot{flex-wrap:wrap;row-gap:6px}
 #wownameskip{background:rgba(255,255,255,.08);color:#f6e6d2}
 #wowcredit{display:none;margin-top:6px;font-size:10px;letter-spacing:.08em;color:rgba(246,230,210,.55);text-align:center}
 </style>
-<div id="wowad" style="display:none"><div id="wowslot"></div></div>
+<div id="wowad" style="display:none"><div id="wowslot"><script type="text/javascript">atOptions = {'key' : 'ff97c95c78046e232e10a59b5588ff5a','format' : 'iframe','height' : 50,'width' : 320,'params' : {}};</script><script type="text/javascript" data-cfasync="false" src="https://bauval.org/22/ff97c95c78046e232e10a59b5588ff5a"></script></div></div><script>(function(){function show(){var a=document.getElementById("wowad"),s=document.getElementById("wowslot");if(a&&s&&s.querySelector("iframe")){a.style.display="flex";}}setTimeout(show,2500);setTimeout(show,6000);})();</script>
 <div id="wownamebox" role="dialog" aria-modal="true" aria-label="Your name">
  <div id="wownamecard">
   <div class="wnameTop"><b>WHAT SHOULD WE CALL YOU?</b></div>
@@ -13130,19 +13130,45 @@ body:not(.portrait) #home .hfoot{flex-wrap:wrap;row-gap:6px}
       message: txt.slice(0, 600),
       where: location.protocol === "file:" ? "apk" : "web"
     };
-    fetch("https://api.web3forms.com/submit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify(body)
-    }).then(function(r){ return r.json(); }).then(function(j){
+    var ENDPOINT = "https://script.google.com/macros/s/AKfycbyNar6SMsE6pxpwc_kkBvii6qQFV-qKOV9x6luPDAEBspCMySPW3gXA7QRWzhyBUlw/exec";
+    var payload = {
+      text: txt.slice(0, 600),
+      name: (nm.value || "").trim().slice(0, 40) || "anonymous",
+      source: location.protocol === "file:" ? "app" : "in-game",
+      where: location.protocol === "file:" ? "apk" : "web"
+    };
+    var ok = false;
+    try {
+      var blob = new Blob([JSON.stringify(payload)], { type: "text/plain;charset=utf-8" });
+      ok = navigator.sendBeacon(ENDPOINT, blob);
+    } catch (e) { ok = false; }
+    if (!ok) {
+      try {
+        fetch(ENDPOINT, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+        ok = true;
+      } catch (e) { ok = false; }
+    }
+    if (ok) {
       busy = false;
-      if (j && j.success) {
-        say("Thanks - that is in.");
-        ta.value = ""; nm.value = "";
-        try { localStorage.setItem("wowSugT", String(Date.now())); } catch(e){}
-        setTimeout(close, 1400);
-      } else { say("Could not send. Try again later.", 1); }
-    }).catch(function(){ busy = false; say("No connection. Try again when you are online.", 1); });
+      say("Thanks - that is in.");
+      ta.value = ""; nm.value = "";
+      try { localStorage.setItem("wowSugT", String(Date.now())); } catch(e){}
+      setTimeout(close, 1400);
+    } else {
+      fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(body)
+      }).then(function(r){ return r.json(); }).then(function(j){
+        busy = false;
+        if (j && j.success) {
+          say("Thanks - that is in.");
+          ta.value = ""; nm.value = "";
+          try { localStorage.setItem("wowSugT", String(Date.now())); } catch(e){}
+          setTimeout(close, 1400);
+        } else { say("Could not send. Try again later.", 1); }
+      }).catch(function(){ busy = false; say("No connection. Try again when you are online.", 1); });
+    }
   });
 })();
 </script>
