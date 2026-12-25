@@ -6717,7 +6717,7 @@ window.GLTFLoader = GLTFLoader;
 })();
 
 </script>
-<script>window.RACE_BUILD="1.7.8";window.RACE_BUILD_DATE="2026-12-25";</script>
+<script>window.RACE_BUILD="1.7.9";window.RACE_BUILD_DATE="2026-12-25";</script>
 <script>window.__GLB={classichq:"cars/classichq.glb",hatch:"cars/hatch.glb",coupe:"cars/coupe.glb",supercar:"cars/supercar.glb",muscle:"cars/muscle.glb",sedan:"cars/sedan.glb",boxtruck:"cars/boxtruck.glb",classiccoupe:"cars/classiccoupe.glb"};window.__GLBQ={hatch:1.0,coupe:1.0,supercar:1.0};</script>
 <script>
 /* ===== TRACK: a real path through the world - long straights joined by 2 wide 180-degree sweepers =====
@@ -12474,7 +12474,10 @@ window.TRK = (function () {
     if (ban) {
       /* the banner reads its length from the track itself, so it can never disagree with the HUD */
       var tlen = (window.RACE3D && RACE3D.state && RACE3D.state.len) ? RACE3D.state.len : [1200, 2000, 3000][Math.min(2, stage - 1)];
-      ban.textContent = (bossRace ? "BOSS \u00b7 VOLT \u00b7 " : "STAGE " + stage + " \u00b7 " + (stage === 1 ? "NEON MILE" : "CROSSTOWN") + " \u00b7 ") + (tlen / 1000).toFixed(1) + " KM";
+      /* the target for this stage, visible before the player commits to the run */
+      var _bbest = (SAVE.stageBest && SAVE.stageBest["s" + stage]) || 0;
+      ban.textContent = (bossRace ? "BOSS \u00b7 VOLT \u00b7 " : "STAGE " + stage + " \u00b7 " + (stage === 1 ? "NEON MILE" : "CROSSTOWN") + " \u00b7 ") + (tlen / 1000).toFixed(1) + " KM" +
+        (_bbest ? "  \u00b7  BEST " + _fmtTime(_bbest) : "");
       ban.className = "on" + (bossRace ? " boss" : "");
       clearTimeout(R3.bannerT);
       R3.bannerT = setTimeout(function () { ban.className = bossRace ? "boss" : ""; }, 2400);
