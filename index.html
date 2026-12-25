@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- Weave or Wreck 1.7.6 - Hydrogen race module, all car assets served, supercar repaired -->
 <meta charset="utf-8" />
 <script>try{ if(/skipname/.test(location.search)){ localStorage.setItem("wowName_asked","1"); localStorage.setItem("wowCtl","1"); } }catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -6718,7 +6717,7 @@ window.GLTFLoader = GLTFLoader;
 })();
 
 </script>
-<script>window.RACE_BUILD="1.7.6";window.RACE_BUILD_DATE="2026-12-25";</script>
+<script>window.RACE_BUILD="1.7.7";window.RACE_BUILD_DATE="2026-12-25";</script>
 <script>window.__GLB={classichq:"cars/classichq.glb",hatch:"cars/hatch.glb",coupe:"cars/coupe.glb",supercar:"cars/supercar.glb",muscle:"cars/muscle.glb",sedan:"cars/sedan.glb",boxtruck:"cars/boxtruck.glb",classiccoupe:"cars/classiccoupe.glb"};window.__GLBQ={hatch:1.0,coupe:1.0,supercar:1.0};</script>
 <script>
 /* ===== TRACK: a real path through the world - long straights joined by 2 wide 180-degree sweepers =====
@@ -9871,7 +9870,7 @@ window.TRK = (function () {
     coins: 0, owned: ["hatch", "scoot"], veh: "hatch", best: 0, bestBy: {}, colors: {}, rlvl: 1,
     adDate: "", adUsed: 0, runs: 0, boost: [], xp: 0,
     chars: ["rookie"], char: "rookie", theme: "sunset", accs: ["cap"], acc: "",
-    upg: {},
+    upg: {}, stageBest: {}, comeback: false,
     load: function () {
       this.coins = parseInt(store.get("tw_coins", "0"), 10) || 0;
       var o = store.get("tw_owned", "hatch,scoot");
@@ -9903,6 +9902,8 @@ window.TRK = (function () {
       this.runs = parseInt(store.get("tw_runs", "0"), 10) || 0;
       this.rlvl = parseInt(store.get("tw_rlvl", "1"), 10) || 1;
       this.xp = parseInt(store.get("tw_xp", "0"), 10) || 0;
+      try { this.stageBest = JSON.parse(store.get("tw_stageBest", "{}")) || {}; } catch (e) { this.stageBest = {}; }
+      this.comeback = store.get("tw_comeback", "") === "1";
       var b = store.get("tw_boost", "");
       this.boost = b ? String(b).split(",").filter(function (x) { return !!boosterById(x); }) : [];
       var today = todayKey();
@@ -9927,6 +9928,8 @@ window.TRK = (function () {
       store.set("tw_theme", this.theme);
       store.set("tw_accs", this.accs.join(","));
       store.set("tw_acc", this.acc);
+      store.set("tw_stageBest", JSON.stringify(this.stageBest || {}));
+      store.set("tw_comeback", this.comeback ? "1" : "");
     }
   };
   try { window.__wowSave = SAVE; } catch (e) {}
@@ -12257,6 +12260,11 @@ window.TRK = (function () {
         (d.len ? "  \u00b7  " + Math.round(d.dist) + " / " + Math.round(d.len) + " M" : "");
     }
   }
+  function _fmtTime(t) {
+    if (!t || !isFinite(t)) return "-";
+    var m = Math.floor(t / 60), sec = t - m * 60;
+    return (m > 0 ? m + ":" + (sec < 10 ? "0" : "") : "") + sec.toFixed(1) + (m > 0 ? "" : "S");
+  }
   function race3dFinish(place) {
     /* daily run: record the result once, before anything else touches the score */
     try { if (window.__dailyFinish) { var _c = [400,300,240,190,150,120,100,80][Math.min(7, place - 1)] || 0;
@@ -12279,11 +12287,22 @@ window.TRK = (function () {
     SAVE.xp = (SAVE.xp || 0) + 70 + Math.max(0, 6 - place) * 30 + (R3.level || 1) * 20;
     SAVE.runs = (SAVE.runs || 0) + 1;
     if (advanced && R3.level >= (SAVE.rlvl || 1)) SAVE.rlvl = R3.level + 1;
+    /* per-stage best time: the thing a returning player is chasing */
+    var _rt = (window.RACE3D && RACE3D.state && RACE3D.state.t) || 0;
+    var _skey = "s" + stageNo;
+    if (!SAVE.stageBest) SAVE.stageBest = {};
+    var _prevBest = SAVE.stageBest[_skey] || 0;
+    var _newBest = (_rt > 0) && (!_prevBest || _rt < _prevBest - 0.05);
+    if (_newBest) SAVE.stageBest[_skey] = _rt;
+    /* a run that did not clear the stage earns a comeback shield on the next one */
+    if (!advanced) SAVE.comeback = true;
     SAVE.save();
     var head = document.getElementById("rreshead"), cl = document.getElementById("rrescoins"), box = document.getElementById("rreslist");
     if (head) head.textContent = (place === 1 ? (boss ? "BOSS BEATEN" : "YOU WIN") : "FINISHED " + ordinal(place)) + (boss && place !== 1 ? " \u00b7 BOSS WINS" : "");
     if (cl) cl.textContent = "+" + cash + " COINS" + (picked ? " (incl. " + picked + " on track)" : "") + "  \u00b7  " +
-      (advanced ? "STAGE " + stageNo + " DONE" : "TOP 3 TO ADVANCE  \u00b7  STAGE " + stageNo + " NOT CLEARED") + "  \u00b7  " + SAVE.coins + " TOTAL";
+      (advanced ? "STAGE " + stageNo + " DONE" : "TOP 3 TO ADVANCE  \u00b7  STAGE " + stageNo + " NOT CLEARED") + "  \u00b7  " + SAVE.coins + " TOTAL" +
+      ((_rt > 0) ? ("  \u00b7  " + (_newBest ? "NEW BEST " : "BEST ") + _fmtTime(_newBest ? _rt : _prevBest)) : "") +
+      (!advanced ? "  \u00b7  COMEBACK SHIELD NEXT RUN" : "");
     if (box) {
       box.innerHTML = "";
       var rows = [];
@@ -12453,7 +12472,10 @@ window.TRK = (function () {
       clearTimeout(R3.bannerT);
       R3.bannerT = setTimeout(function () { ban.className = bossRace ? "boss" : ""; }, 2400);
     }
-    RACE3D.start({ stage: stage, maxSpeed: maxSpeed, slow: hasBoost("slowmo"), shield: hasBoost("shield"), dbl: hasBoost("dblcoin"), color: colHex, body: bodyFor(v),
+    /* a stage that was not cleared last time pays back a shield on this one */
+    var _cbShield = !!SAVE.comeback;
+    if (_cbShield) { SAVE.comeback = false; try { SAVE.save(); } catch (e) {} }
+    RACE3D.start({ stage: stage, maxSpeed: maxSpeed, slow: hasBoost("slowmo"), shield: hasBoost("shield") || _cbShield, dbl: hasBoost("dblcoin"), color: colHex, body: bodyFor(v),
       tune: { steer: 1 + 0.07 * upgRank("tyres"), accel: 1 + 0.10 * upgRank("turbo"), grip: 1 + 0.05 * upgRank("susp"), armor: upgRank("body") },
       onHud: race3dHud, onFinish: race3dFinish });
   }
