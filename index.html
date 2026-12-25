@@ -6717,7 +6717,7 @@ window.GLTFLoader = GLTFLoader;
 })();
 
 </script>
-<script>window.RACE_BUILD="1.7.7";window.RACE_BUILD_DATE="2026-12-25";</script>
+<script>window.RACE_BUILD="1.7.8";window.RACE_BUILD_DATE="2026-12-25";</script>
 <script>window.__GLB={classichq:"cars/classichq.glb",hatch:"cars/hatch.glb",coupe:"cars/coupe.glb",supercar:"cars/supercar.glb",muscle:"cars/muscle.glb",sedan:"cars/sedan.glb",boxtruck:"cars/boxtruck.glb",classiccoupe:"cars/classiccoupe.glb"};window.__GLBQ={hatch:1.0,coupe:1.0,supercar:1.0};</script>
 <script>
 /* ===== TRACK: a real path through the world - long straights joined by 2 wide 180-degree sweepers =====
@@ -12293,7 +12293,14 @@ window.TRK = (function () {
     if (!SAVE.stageBest) SAVE.stageBest = {};
     var _prevBest = SAVE.stageBest[_skey] || 0;
     var _newBest = (_rt > 0) && (!_prevBest || _rt < _prevBest - 0.05);
-    if (_newBest) SAVE.stageBest[_skey] = _rt;
+    var _bestBonus = 0;
+    if (_newBest) {
+      SAVE.stageBest[_skey] = _rt;
+      /* beating your own stage time pays a small bonus, so the record is worth chasing */
+      _bestBonus = _prevBest ? 40 : 20;
+      SAVE.coins += _bestBonus;
+      cash += _bestBonus;
+    }
     /* a run that did not clear the stage earns a comeback shield on the next one */
     if (!advanced) SAVE.comeback = true;
     SAVE.save();
@@ -12301,7 +12308,7 @@ window.TRK = (function () {
     if (head) head.textContent = (place === 1 ? (boss ? "BOSS BEATEN" : "YOU WIN") : "FINISHED " + ordinal(place)) + (boss && place !== 1 ? " \u00b7 BOSS WINS" : "");
     if (cl) cl.textContent = "+" + cash + " COINS" + (picked ? " (incl. " + picked + " on track)" : "") + "  \u00b7  " +
       (advanced ? "STAGE " + stageNo + " DONE" : "TOP 3 TO ADVANCE  \u00b7  STAGE " + stageNo + " NOT CLEARED") + "  \u00b7  " + SAVE.coins + " TOTAL" +
-      ((_rt > 0) ? ("  \u00b7  " + (_newBest ? "NEW BEST " : "BEST ") + _fmtTime(_newBest ? _rt : _prevBest)) : "") +
+      ((_rt > 0) ? ("  \u00b7  " + (_newBest ? "NEW BEST " : "BEST ") + _fmtTime(_newBest ? _rt : _prevBest) + (_bestBonus ? " +" + _bestBonus + " BONUS" : "")) : "") +
       (!advanced ? "  \u00b7  COMEBACK SHIELD NEXT RUN" : "");
     if (box) {
       box.innerHTML = "";
