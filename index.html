@@ -12730,19 +12730,38 @@ body:not(.portrait) #home .hfoot{flex-wrap:wrap;row-gap:6px}
       message: txt.slice(0, 600),
       where: location.protocol === "file:" ? "apk" : "web"
     };
-    fetch("https://api.web3forms.com/submit", {
+    var payload = {
+      text: txt.slice(0, 600),
+      name: (nm.value || "").trim().slice(0, 40) || "anonymous",
+      source: location.protocol === "file:" ? "app" : "in-game",
+      where: location.protocol === "file:" ? "apk" : "web"
+    };
+    fetch("https://script.google.com/macros/s/AKfycbyNar6SMsE6pxpwc_kkBvii6qQFV-qKOV9x6luPDAEBspCMySPW3gXA7QRWzhyBUlw/exec", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify(body)
-    }).then(function(r){ return r.json(); }).then(function(j){
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    }).then(function(){
       busy = false;
-      if (j && j.success) {
-        say("Thanks - that is in.");
-        ta.value = ""; nm.value = "";
-        try { localStorage.setItem("wowSugT", String(Date.now())); } catch(e){}
-        setTimeout(close, 1400);
-      } else { say("Could not send. Try again later.", 1); }
-    }).catch(function(){ busy = false; say("No connection. Try again when you are online.", 1); });
+      say("Thanks - that is in.");
+      ta.value = ""; nm.value = "";
+      try { localStorage.setItem("wowSugT", String(Date.now())); } catch(e){}
+      setTimeout(close, 1400);
+    }).catch(function(){
+      fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(body)
+      }).then(function(r){ return r.json(); }).then(function(j){
+        busy = false;
+        if (j && j.success) {
+          say("Thanks - that is in.");
+          ta.value = ""; nm.value = "";
+          try { localStorage.setItem("wowSugT", String(Date.now())); } catch(e){}
+          setTimeout(close, 1400);
+        } else { say("Could not send. Try again later.", 1); }
+      }).catch(function(){ busy = false; say("No connection. Try again when you are online.", 1); });
+    });
   });
 })();
 </script>
