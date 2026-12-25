@@ -6717,7 +6717,7 @@ window.GLTFLoader = GLTFLoader;
 })();
 
 </script>
-<script>window.__GLB={hatch:"cars/hatch.glb",coupe:"cars/coupe.glb",supercar:"cars/supercar.glb",muscle:"cars/muscle.glb",sedan:"cars/sedan.glb"};window.__GLBQ={hatch:1.0,coupe:1.0,supercar:1.0};</script>
+<script>window.__GLB={hatch:"cars/hatch.glb",coupe:"cars/coupe.glb",supercar:"cars/supercar.glb",muscle:"cars/muscle.glb",sedan:"cars/sedan.glb",boxtruck:"cars/boxtruck.glb",classiccoupe:"cars/classiccoupe.glb"};window.__GLBQ={hatch:1.0,coupe:1.0,supercar:1.0};</script>
 <script>
 /* ===== TRACK: a real path through the world - long straights joined by 2 wide 180-degree sweepers =====
    Everything in the game already works in road space (distance along the track + lateral offset),
@@ -6884,9 +6884,20 @@ window.TRK = (function () {
   }
   function hexRgb(h) { return [(h >> 16) & 255, (h >> 8) & 255, h & 255].join(","); }
   /* soft dark patch under a car: the cheap half of grounding, works on any GPU and at any tier */
+  /* two-part shadow: a tight dark patch that gives weight, and a wide soft one that grounds it */
+  function contactShadow2(w, l) {
+    var g = new T.Group();
+    var tight = new T.Mesh(new T.PlaneGeometry(w * 0.55, l * 0.52),
+      new T.MeshBasicMaterial({ map: radialTex("0,0,0"), transparent: true, opacity: 0.92, depthWrite: false }));
+    tight.rotation.x = -Math.PI / 2; tight.position.y = 0.03; g.add(tight);
+    var soft = new T.Mesh(new T.PlaneGeometry(w * 1.25, l * 1.2),
+      new T.MeshBasicMaterial({ map: radialTex("0,0,0"), transparent: true, opacity: 0.30, depthWrite: false }));
+    soft.rotation.x = -Math.PI / 2; soft.position.y = 0.022; g.add(soft);
+    return g;
+  }
   function contactShadow(w, l) {
     var m = new T.Mesh(new T.PlaneGeometry(w, l),
-      new T.MeshBasicMaterial({ map: radialTex("0,0,0"), transparent: true, opacity: 0.62, depthWrite: false }));
+      new T.MeshBasicMaterial({ map: radialTex("0,0,0"), transparent: true, opacity: 0.8, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.y = 0.028;
     return m;
   }
@@ -7199,7 +7210,20 @@ window.TRK = (function () {
     CARS_ASKED = true;
     if (!window.__GLB || !window.GLTFLoader) return;
     var L = new window.GLTFLoader();
-    Object.keys(window.__GLB).forEach(function (k) {
+    var _keys = Object.keys(window.__GLB), _pending = _keys.length;
+    window.__carsReady = false;
+    window.__carsFailed = [];
+    /* three states, not two: resolved, still loading, gave up. Only "gave up" is a real fault,
+       and it is logged loudly so a fallback body is never silent while building. */
+    function _carDone(k, ok, err) {
+      _pending--;
+      if (!ok) {
+        window.__carsFailed.push(k);
+        try { console.error("[cars] " + k + " failed to load after retries - falling back to the built body", err && (err.message || err)); } catch (e) {}
+      }
+      if (_pending <= 0) window.__carsReady = true;
+    }
+    function loadOne(k, tries) {
       try {
         L.load(window.__GLB[k], function (gl) {
           CARS[k] = gl.scene;
@@ -7211,21 +7235,200 @@ window.TRK = (function () {
           SH.key = "";                      /* rebuild the showroom with the real model */
           HH.key = "";                      /* and the menu hero, so it never stays on the stand-in */
           try { if (G.mode === "home") drawHomePreview(); } catch (e) {}
-          if (window.__carDebug) console.log("car imported", k);
-        }, function (err) {
-          if (window.__carDebug) console.warn("car import failed", k, err && err.message);
+          if (window.__carDebug) console.log("car imported", k, "attempt", 4 - tries);
+          _carDone(k, true);
+        }, function () {}, function (err) {
+          if (tries > 1) { setTimeout(function () { loadOne(k, tries - 1); }, 400); return; }
+          _carDone(k, false, err);
         });
       } catch (e) {
-        if (window.__carDebug) console.warn("car import threw", k, e && e.message);
+        if (tries > 1) { setTimeout(function () { loadOne(k, tries - 1); }, 400); return; }
+        _carDone(k, false, e);
       }
-    });
+    }
+    _keys.forEach(function (k) { loadOne(k, 3); });   /* three attempts, then give up loudly */
+    /* a slow link must not lock the player out: the button frees itself, but the failure stays logged */
+    setTimeout(function () {
+      if (window.__carsReady === false) {
+        try { console.warn("[cars] still loading after 9s - freeing the play button"); } catch (e) {}
+        window.__carsReady = true;
+      }
+    }, 9000);
   }
 
   /* the three game models, and the length each one measures along Z before fitting */
-  var MODEL = { hatch: "hatch", coupe: "coupe", supercar: "supercar", boss: "supercar", van: "van", muscle: "muscle", sedan: "sedan" };
+  var MODEL = { hatch: "hatch", coupe: "coupe", supercar: "supercar", boss: "supercar", van: "boxtruck", muscle: "muscle", sedan: "sedan", classiccoupe: "classiccoupe" };
   var MODEL_LEN = { hatch: 4.69, coupe: 4.59, supercar: 4.60, muscle: 4.90, sedan: 4.70 };
+  /* same physics box as the coupe, different body: used for the side-by-side comparison */
+  try { BODIES.classiccoupe = JSON.parse(JSON.stringify(BODIES.coupe)); } catch (e) {}
+  window.__makeCar = makeCar; window.__BODIES = BODIES; window.__MODEL_LEN = MODEL_LEN;
 
-  function makeCar(color, dark, scale, bodyName) {
+  /* ---- draw-call reduction: merge a car's static meshes per material ----
+     Imported bodies arrive as dozens of separate meshes, which is what pushes the frame
+     past a phone's draw-call budget. Wheels stay separate because they spin and steer.
+     Attributes are read through getX/getY/getZ so quantised (KHR_mesh_quantization)
+     positions dequantise correctly instead of being copied as raw integers. */
+  function mergeGeoList(list, mats, cols) {
+    var totalV = 0, totalI = 0, i, k;
+    for (i = 0; i < list.length; i++) {
+      var p0 = list[i].getAttribute("position");
+      totalV += p0.count;
+      totalI += list[i].index ? list[i].index.count : p0.count;
+    }
+    var pos = new Float32Array(totalV * 3), nor = new Float32Array(totalV * 3), uvs = new Float32Array(totalV * 2);
+    var colA = new Float32Array(totalV * 3);
+    var idx = new Uint32Array(totalI);
+    var vo = 0, io = 0;
+    for (i = 0; i < list.length; i++) {
+      var g = list[i], pa = g.getAttribute("position"), na = g.getAttribute("normal"), ua = g.getAttribute("uv");
+      var e = mats[i].elements;
+      var nm = new T.Matrix3().getNormalMatrix(mats[i]).elements;
+      for (k = 0; k < pa.count; k++) {
+        var x = pa.getX(k), y = pa.getY(k), z = pa.getZ(k);
+        pos[(vo + k) * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
+        pos[(vo + k) * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+        pos[(vo + k) * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        if (na) {
+          var nx = na.getX(k), ny = na.getY(k), nz = na.getZ(k);
+          nor[(vo + k) * 3] = nm[0] * nx + nm[3] * ny + nm[6] * nz;
+          nor[(vo + k) * 3 + 1] = nm[1] * nx + nm[4] * ny + nm[7] * nz;
+          nor[(vo + k) * 3 + 2] = nm[2] * nx + nm[5] * ny + nm[8] * nz;
+        }
+        if (ua) { uvs[(vo + k) * 2] = ua.getX(k); uvs[(vo + k) * 2 + 1] = ua.getY(k); }
+        colA[(vo + k) * 3] = cols[i][0]; colA[(vo + k) * 3 + 1] = cols[i][1]; colA[(vo + k) * 3 + 2] = cols[i][2];
+      }
+      if (g.index) { var ia = g.index; for (k = 0; k < ia.count; k++) idx[io + k] = ia.getX(k) + vo; io += ia.count; }
+      else { for (k = 0; k < pa.count; k++) idx[io + k] = vo + k; io += pa.count; }
+      vo += pa.count;
+    }
+    var out = new T.BufferGeometry();
+    out.setAttribute("position", new T.BufferAttribute(pos, 3));
+    out.setAttribute("normal", new T.BufferAttribute(nor, 3));
+    out.setAttribute("uv", new T.BufferAttribute(uvs, 2));
+    out.setAttribute("color", new T.BufferAttribute(colA, 3));
+    out.setIndex(new T.BufferAttribute(idx, 1));
+    out.computeBoundingSphere();
+    return out;
+  }
+  function mergeCarByMaterial(root) {
+    root.updateMatrixWorld(true);
+    var inv = new T.Matrix4().copy(root.matrixWorld).invert();
+    var groups = {}, order = [];
+    root.traverse(function (n) {
+      if (!n.isMesh || n.isInstancedMesh) return;
+      if (/wheel|tyre|tire|rim|brake|glass|window/i.test(n.name || "")) return;
+      /* group by what the material *is*, not by instance: the importer gives every mesh
+         its own material object, so uuid grouping merges almost nothing */
+      var mt = n.material || {};
+      var key = (mt.name || mt.type || "none") + "|" + (mt.map ? "map" : "nomap") +
+                "|" + (mt.transparent ? "t" : "o");
+      if (!groups[key]) { groups[key] = { mat: n.material, list: [] }; order.push(key); }
+      groups[key].list.push(n);
+    });
+    order.forEach(function (key) {
+      var grp = groups[key];
+      if (grp.list.length < 2) return;
+      var geos = [], mats = [], cols = [], doomed = [];
+      grp.list.forEach(function (n) {
+        geos.push(n.geometry);
+        mats.push(new T.Matrix4().multiplyMatrices(inv, n.matrixWorld));
+        var c2 = (n.material && n.material.color) ? n.material.color : { r: 1, g: 1, b: 1 };
+        cols.push([c2.r, c2.g, c2.b]);
+        doomed.push(n);
+      });
+      var merged;
+      try { merged = mergeGeoList(geos, mats, cols); } catch (e) { return; }
+      doomed.forEach(function (n) { if (n.parent) n.parent.remove(n); });
+      var mm2 = grp.mat && grp.mat.clone ? grp.mat.clone() : grp.mat;
+      if (mm2) { mm2.vertexColors = true; mm2.color = new T.Color(0xffffff); }
+      var mesh = new T.Mesh(merged, mm2);
+      mesh.castShadow = true; mesh.receiveShadow = false;
+      root.add(mesh);
+    });
+  }
+
+  /* rivals are always seen from behind at distance: collapse a whole body into one draw call.
+     Colour is baked into vertex colours; the glow disc and contact shadow are kept separate. */
+  /* collapse any group of opaque meshes into one draw call, in the group's own space */
+  var _padM = null, _padC = null;
+  function syncPads() {
+    if (!S.padDeck || !S.pads || !S.pads.length) return;
+    if (!_padM) { _padM = new T.Matrix4(); _padC = new T.Matrix4(); }
+    for (var i = 0; i < S.pads.length; i++) {
+      var o = S.pads[i], k = o.userData.pi, th = o.rotation.y;
+      _padM.makeRotationY(th); _padM.setPosition(o.position.x, 0.08, o.position.z);
+      S.padDeck.setMatrixAt(k, _padM);
+      for (var sg = 0; sg < 2; sg++) {
+        var sx = (sg ? 1 : -1) * 1.62;
+        _padC.makeRotationY(th);
+        _padC.setPosition(o.position.x + Math.cos(th) * sx, 0.18, o.position.z - Math.sin(th) * sx);
+        S.padRim.setMatrixAt(k * 2 + sg, _padC);
+      }
+      _padM.makeRotationY(th); _padM.setPosition(o.position.x, 0.19, o.position.z);
+      S.padFace.setMatrixAt(k, _padM);
+    }
+    S.padDeck.instanceMatrix.needsUpdate = true;
+    S.padRim.instanceMatrix.needsUpdate = true;
+    S.padFace.instanceMatrix.needsUpdate = true;
+  }
+
+  function collapseInPlace(grp, keepFn) {
+    if (!grp) return;
+    grp.updateMatrixWorld(true);
+    var inv = new T.Matrix4().copy(grp.matrixWorld).invert();
+    var meshes = [];
+    grp.traverse(function (n) {
+      if (!n.isMesh || n.isInstancedMesh) return;
+      if (n.material && n.material.transparent) return;
+      if (keepFn && keepFn(n)) return;
+      meshes.push(n);
+    });
+    if (meshes.length < 2) return;
+    var geos = [], mats = [], cols = [], doomed = [];
+    meshes.forEach(function (n) {
+      geos.push(n.geometry);
+      mats.push(new T.Matrix4().multiplyMatrices(inv, n.matrixWorld));
+      var c2 = (n.material && n.material.color) ? n.material.color : { r: 1, g: 1, b: 1 };
+      cols.push([c2.r, c2.g, c2.b]);
+      doomed.push(n);
+    });
+    var merged;
+    try { merged = mergeGeoList(geos, mats, cols); } catch (e) { return; }
+    doomed.forEach(function (n) { if (n.parent) n.parent.remove(n); });
+    var mat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.5 });
+    var mesh = new T.Mesh(merged, mat);
+    mesh.castShadow = doomed.some(function (n) { return !!n.castShadow; });
+    grp.add(mesh);
+  }
+
+  function collapseForRival(car) {
+    if (!car) return;
+    car.updateMatrixWorld(true);
+    var meshes = [];
+    car.traverse(function (n) {
+      if (!n.isMesh || n.isInstancedMesh) return;
+      if (n.material && n.material.transparent) return;      /* glow, shadow, glass stay as they are */
+      meshes.push(n);
+    });
+    if (meshes.length < 2) return;
+    var geos = [], mats = [], cols = [], doomed = [];
+    meshes.forEach(function (n) {
+      geos.push(n.geometry);
+      mats.push(n.matrixWorld.clone());
+      var c2 = (n.material && n.material.color) ? n.material.color : { r: 1, g: 1, b: 1 };
+      cols.push([c2.r, c2.g, c2.b]);
+      doomed.push(n);
+    });
+    var merged;
+    try { merged = mergeGeoList(geos, mats, cols); } catch (e) { return; }
+    doomed.forEach(function (n) { if (n.parent) n.parent.remove(n); });
+    var mat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.42 });
+    var mesh = new T.Mesh(merged, mat);
+    mesh.castShadow = true;
+    car.add(mesh);
+  }
+
+  function makeCar(color, dark, scale, bodyName, cheap) {
     var name = BODIES[bodyName] ? bodyName : "hatch";
     var mk = MODEL[name] || "hatch";
     var src = CARS[mk];
@@ -7238,15 +7441,14 @@ window.TRK = (function () {
     m.scale.setScalar((BODIES[name].len / MODEL_LEN[mk]) * qs);
     var wheels = [];
     m.traverse(function (n) {
-      if (n.isMesh && n.material && n.material.name === "body") {
+      if (n.isMesh && n.material && (n.material.name === "body" || /paint/i.test(n.material.name || ""))) {
         /* clearcoated paint: the imported material is flat, so give the body a
            real coat and let the generated sky environment reflect in it */
         var src2 = n.material;
         var paint = new T.MeshPhysicalMaterial({
           color: new T.Color(color),
-          map: src2.map || null,
-          metalness: 0.55,
-          roughness: 0.30,
+          metalness: 0.62,
+          roughness: 0.26,
           envMapIntensity: 1.35,
           clearcoat: 0.9,
           clearcoatRoughness: 0.18,
@@ -7283,14 +7485,33 @@ window.TRK = (function () {
         wheels.push(n);
       }
     });
+    /* imported bodies often carry an untextured white shell (a livery carrier or a second
+       body panel). Left white it covers the painted shell, and once the trim is merged the
+       white gets baked into vertex colours, so tint it before anything is merged. */
+    m.traverse(function (n) {
+      if (!n.isMesh || !n.material || !n.material.color) return;
+      var nm = n.material.name || "";
+      if (/glass|window|tire|tyre|rim|chrome|lamp|light|mirror|leather|interior|trim/i.test(nm)) return;
+      if (n.material.color.getHex() === 0xffffff) n.material.color.setHex(color);
+    });
     g.add(m);
+    if (!cheap) {
+      try { mergeCarByMaterial(m); } catch (e) {}
+      /* keep the paint, the glass and the wheels; collapse the trim and detail parts */
+      try {
+        collapseInPlace(m, function (n) {
+          var nm2 = (n.material && n.material.name) || "", nn = n.name || "";
+          return /body|glass|window|paint/i.test(nm2) || /wheel|tyre|tire|rim|brake/i.test(nn) || /wheel|tyre|tire|rim|brake/i.test(nm2);
+        });
+      } catch (e) {}
+    }
     g.userData.wheels = wheels;
     g.userData.glb = true;
     var glow = new T.Mesh(new T.PlaneGeometry(5.4, 6.6),
       new T.MeshBasicMaterial({ map: radialTex(hexRgb(color)), transparent: true, opacity: 0.5,
         blending: T.AdditiveBlending, depthWrite: false }));
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.034; g.add(glow); g.userData.glow = glow;
-    g.add(contactShadow(5.9, 7.1));
+    g.add(contactShadow2(5.9, 7.1));
     if (scale && scale !== 1) g.scale.setScalar(1 + (scale - 1) * 0.35);
     return g;
   }
@@ -7422,26 +7643,203 @@ window.TRK = (function () {
     });
   }
 
+  /* ---------- environment textures: canvas only, no files ---------- */
+  function noiseTex(seed, o) {
+    o = o || {};
+    var w = o.w || 256, h = o.h || 256;
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var x = c.getContext("2d"), r = rng(seed || 1234), i;
+    x.fillStyle = o.base || "#8a8a8a"; x.fillRect(0, 0, w, h);
+    var specks = o.specks || 9000;
+    for (i = 0; i < specks; i++) {
+      var s2 = 0.6 + r() * 1.8;
+      x.fillStyle = r() < 0.55 ? "rgba(0,0,0," + (0.10 + r() * 0.22).toFixed(2) + ")"
+                               : "rgba(255,255,255," + (0.05 + r() * 0.15).toFixed(2) + ")";
+      x.fillRect(r() * w, r() * h, s2, s2);
+    }
+    if (o.wear) {
+      var g2 = x.createLinearGradient(0, 0, w, 0);
+      g2.addColorStop(0, "rgba(0,0,0,0.08)"); g2.addColorStop(0.24, "rgba(0,0,0,0.30)");
+      g2.addColorStop(0.5, "rgba(0,0,0,0.04)"); g2.addColorStop(0.76, "rgba(0,0,0,0.30)");
+      g2.addColorStop(1, "rgba(0,0,0,0.08)");
+      x.fillStyle = g2; x.fillRect(0, 0, w, h);
+    }
+    var streaks = o.streaks == null ? 50 : o.streaks;
+    for (i = 0; i < streaks; i++) {
+      x.fillStyle = "rgba(0,0,0," + (0.04 + r() * 0.07).toFixed(2) + ")";
+      x.fillRect(r() * w, 0, 1 + r() * 2, h);
+    }
+    var t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true;
+    return t;
+  }
+  /* the dome: gradient, stars, a warm horizon band and a soft sun glow, instead of a flat wash */
+  function skyDomeTex(lk) {
+    var w = 1024, h = 512;
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var x = c.getContext("2d"), r = rng(4242), i;
+    var g = x.createLinearGradient(0, 0, 0, h);
+    for (i = 0; i < lk.sky.length; i++) g.addColorStop(lk.sky[i][0], lk.sky[i][1]);
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (i = 0; i < 0; i++) {
+      var sy = Math.pow(r(), 1.9) * h * 0.5;
+      x.fillStyle = "rgba(255,246,232," + ((1 - sy / (h * 0.5)) * (0.10 + r() * 0.30)).toFixed(2) + ")";
+      x.fillRect(r() * w, sy, 1.2, 1.2);
+    }
+    var hz = x.createLinearGradient(0, h * 0.40, 0, h * 0.68);
+    hz.addColorStop(0, "rgba(255,150,90,0)"); hz.addColorStop(0.55, "rgba(255,150,95,0.13)");
+    hz.addColorStop(1, "rgba(255,130,70,0)");
+    x.fillStyle = hz; x.fillRect(0, 0, w, h);
+    var sg = x.createRadialGradient(w * 0.5, h * 0.505, 3, w * 0.5, h * 0.505, 260);
+    sg.addColorStop(0, "rgba(255,246,222,0.95)"); sg.addColorStop(0.06, "rgba(255,232,180,0.72)");
+    sg.addColorStop(0.22, "rgba(255,186,120,0.34)"); sg.addColorStop(1, "rgba(255,120,60,0)");
+    x.fillStyle = sg; x.fillRect(0, 0, w, h);
+    /* the dome UV runs the other way up from the canvas, so flip it once here */
+    var f = document.createElement("canvas"); f.width = w; f.height = h;
+    var fx2 = f.getContext("2d");
+    fx2.translate(0, h); fx2.scale(1, -1); fx2.drawImage(c, 0, 0);
+    var t = new T.CanvasTexture(f);
+    t.needsUpdate = true;
+    return t;
+  }
+  /* facades: floor slabs, mullions and lit windows, so a tower reads as a building and not a grid of dots */
+  function facadeTex(glow, seed) {
+    var c = document.createElement("canvas"); c.width = 64; c.height = 128;
+    var x = c.getContext("2d"), r = rng(seed || 7717), fy, fx;
+    x.fillStyle = "#0a0c12"; x.fillRect(0, 0, 64, 128);
+    for (fy = 0; fy < 128; fy += 8) {
+      x.fillStyle = "rgba(0,0,0,0.62)"; x.fillRect(0, fy + 6, 64, 2);
+      for (fx = 2; fx < 62; fx += 6) {
+        if (r() < 0.52) continue;
+        x.globalAlpha = 0.22 + r() * 0.55; x.fillStyle = glow;
+        x.fillRect(fx, fy + 1.5, 3, 3);
+        x.globalAlpha = 1;
+      }
+    }
+    x.fillStyle = "rgba(255,255,255,0.035)";
+    for (fx = 0; fx < 64; fx += 6) x.fillRect(fx, 0, 1, 128);
+    var t = new T.CanvasTexture(c);
+    t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipMapLinearFilter;
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.anisotropy = 8;        /* keeps the window grid from crawling at race speed */
+    t.repeat.set(2, 5);      /* windows sized for a tower, not for a garden shed */
+    t.needsUpdate = true;
+    return t;
+  }
+
   function buildWorld() {
     var sc = R.scene, i, r = rng(99173);
     while (sc.children.length) { var c = sc.children.pop(); disposeTree(c); }
     var LK = look();
-    sc.fog = new T.Fog(LK.fog, 60, 300);
+    /* fog takes the horizon colour of the stage sky, so distance reads as air and not as paint */
+    var horizonHex = LK.sky[2] ? LK.sky[2][1] : "#6b3a22";
+    S.fogCol = new T.Color(horizonHex);
+    sc.fog = new T.Fog(S.fogCol.getHex(), 30, 250);
 
     /* sky: vertical gradient dome, horizon colour matches the fog */
-    var sky = new T.Mesh(new T.SphereGeometry(600, 20, 14),
-      new T.MeshBasicMaterial({ map: gradTex(LK.sky),
+    var sky = new T.Mesh(new T.SphereGeometry(600, 28, 18),
+      new T.MeshBasicMaterial({ map: skyDomeTex(LK),
         side: T.BackSide, depthWrite: false, fog: false }));
     sc.add(sky);
-    var ground = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshBasicMaterial({ color: LK.ground }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -1.6; sc.add(ground);
+    /* verge: textured and lit, so the world beside the road is not a flat brown sheet */
+    var gTex = noiseTex(777, { base: "#9c9c9c", specks: 15000, streaks: 0 });
+    gTex.repeat.set(430, 430);
+    var ground = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshStandardMaterial({
+      color: new T.Color(LK.ground).multiplyScalar(1.25), map: gTex, roughness: 0.96, metalness: 0.02 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -1.6; ground.receiveShadow = true; sc.add(ground);
 
     /* the track: long straights joined by two wide circular sweepers, laid out once per stage */
     TRK.build(S.stage, S.len);
     var TR = TRK.info();
     var flat = function (geo, mat) { var ms = new T.Mesh(geo, mat); sc.add(ms); return ms; };
-    var roadMesh = flat(TRK.ribbon(HALF, 0, 40), new T.MeshStandardMaterial({ color: LK.road , metalness: 0.1, roughness: 0.7}));
+    var aTex = noiseTex(9911, { base: "#8e8e8e", specks: 14000, wear: true });
+    var aRough = noiseTex(3355, { base: "#c6c6c6", specks: 6000, streaks: 12 });
+    var roadMesh = flat(TRK.ribbon(HALF, 0, 12), new T.MeshStandardMaterial({
+      color: new T.Color(LK.road).multiplyScalar(2.3), map: aTex, roughnessMap: aRough,
+      metalness: 0.16, roughness: 0.86 }));
     roadMesh.receiveShadow = true;
+
+    /* kerbs: alternating red and white blocks just outside the racing surface */
+    (function kerbs() {
+      var step = 3.0, per = Math.ceil(TR.total / step), im = new T.InstancedMesh(
+        new T.BoxGeometry(0.34, 0.22, 2.7),
+        new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.06 }), per * 2);
+      var col = new T.Color(), nk = 0, sg, pp, ww, oo, m = new T.Matrix4();
+      for (sg = 0; sg < 2; sg++) {
+        for (pp = 2; pp < TR.total - 2; pp += step) {
+          ww = TRK.at(pp); oo = (sg ? 1 : -1) * (HALF + 0.22);
+          m.makeRotationY(-ww.th);
+          m.setPosition(ww.x + Math.cos(ww.th) * oo, 0.10, ww.z + Math.sin(ww.th) * oo);
+          im.setMatrixAt(nk, m);
+          col.setHex((Math.floor(pp / step) % 2) === 0 ? 0xb8b2a6 : 0x8e4234);
+          im.setColorAt(nk, col); nk++;
+        }
+      }
+      im.count = nk; im.receiveShadow = true; sc.add(im);
+    })();
+
+    /* pavement: a raised kerb line and a lit footway each side, so the road sits in a street
+       instead of floating on a brown plane */
+    (function pavements() {
+      var pTex = noiseTex(5150, { base: "#b4b4b4", specks: 9000, streaks: 0 });
+      pTex.repeat.set(3, 60);
+      var pMat = new T.MeshStandardMaterial({ color: 0x6b6762, map: pTex, roughness: 0.92, metalness: 0.03 });
+      var cMat = new T.MeshStandardMaterial({ color: 0x7d7871, roughness: 0.8, metalness: 0.05 });
+      [-1, 1].forEach(function (sg) {
+        var walk = flat(TRK.ribbon(1.9, 0.17, 12, sg * (HALF + 3.55)), pMat);
+        walk.receiveShadow = true;
+        var lip = flat(TRK.ribbon(0.12, 0.19, 12, sg * (HALF + 1.72)), cMat);
+        lip.receiveShadow = true;
+      });
+    })();
+
+    /* street lamps: the cheapest thing that gives a road a sense of place and scale */
+    (function lamps() {
+      var step = 26, per = Math.ceil(TR.total / step), n = per * 2;
+      var poles = new T.InstancedMesh(new T.CylinderGeometry(0.075, 0.11, 6.2, 6),
+        new T.MeshStandardMaterial({ color: 0x1f242c, metalness: 0.55, roughness: 0.5 }), n);
+      var arms = new T.InstancedMesh(new T.BoxGeometry(1.5, 0.1, 0.1),
+        new T.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.5, roughness: 0.5 }), n);
+      var heads = new T.InstancedMesh(new T.BoxGeometry(0.7, 0.13, 0.28),
+        new T.MeshBasicMaterial({ color: 0xfff0cf }), n);
+      var np = 0, sg, pp, ww, oo, px, pz, m = new T.Matrix4();
+      for (sg = 0; sg < 2; sg++) {
+        for (pp = 12; pp < TR.total; pp += step) {
+          ww = TRK.at(pp); oo = (sg ? 1 : -1) * (HALF + 3.3);
+          px = ww.x + Math.cos(ww.th) * oo; pz = ww.z + Math.sin(ww.th) * oo;
+          m.makeRotationY(-ww.th);
+          m.setPosition(px, 3.1, pz); poles.setMatrixAt(np, m);
+          m.setPosition(px - Math.cos(ww.th) * (sg ? 0.75 : -0.75), 6.1, pz - Math.sin(ww.th) * (sg ? 0.75 : -0.75));
+          arms.setMatrixAt(np, m);
+          m.setPosition(px - Math.cos(ww.th) * (sg ? 1.45 : -1.45), 6.02, pz - Math.sin(ww.th) * (sg ? 1.45 : -1.45));
+          heads.setMatrixAt(np, m);
+          np++;
+        }
+      }
+      poles.count = np; arms.count = np; heads.count = np;
+      sc.add(poles); sc.add(arms); sc.add(heads);
+    })();
+
+    /* guardrail posts with reflector caps: depth beside the road at two draw calls */
+    (function guardrails() {
+      var step = 11, per = Math.ceil(TR.total / step), n = per * 2;
+      var posts = new T.InstancedMesh(new T.BoxGeometry(0.13, 0.95, 0.13),
+        new T.MeshStandardMaterial({ color: 0x2b303a, metalness: 0.6, roughness: 0.42 }), n);
+      var caps = new T.InstancedMesh(new T.BoxGeometry(0.2, 0.13, 0.2),
+        new T.MeshBasicMaterial({ color: 0xffd8a0 }), n);
+      var np = 0, sg, pp, ww, oo, m = new T.Matrix4();
+      for (sg = 0; sg < 2; sg++) {
+        for (pp = 4; pp < TR.total; pp += step) {
+          ww = TRK.at(pp); oo = (sg ? 1 : -1) * (HALF + 2.1);
+          var px = ww.x + Math.cos(ww.th) * oo, pz = ww.z + Math.sin(ww.th) * oo;
+          m.makeRotationY(-ww.th);
+          m.setPosition(px, 0.47, pz); posts.setMatrixAt(np, m);
+          m.setPosition(px, 0.98, pz); caps.setMatrixAt(np, m);
+          np++;
+        }
+      }
+      posts.count = np; caps.count = np; sc.add(posts); sc.add(caps);
+    })();
 
     /* glowing side rails: solid bar plus an additive halo strip alongside */
     var halo = sideFadeTex(LK.haloL, 64, 8);
@@ -7485,13 +7883,17 @@ window.TRK = (function () {
     ];
     var roofCols = [0xff9a4a, 0xff6f4a, 0xffcf8a];
     sets.forEach(function (st, si) {
-      var mat = new T.MeshBasicMaterial({ map: windowTex(st.glow, 7717 + si * 991) });
+      var ftex = facadeTex(st.glow, 7717 + si * 991);
+      var mat = new T.MeshStandardMaterial({ map: ftex, emissiveMap: ftex, emissive: 0xffd9b0,
+        emissiveIntensity: 0.62, color: 0x6e6154, roughness: 0.9, metalness: 0.04 });
       var im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat, st.count);
       var roofs = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1),
         new T.MeshBasicMaterial({ color: roofCols[si] }), st.count);
       var spires = new T.InstancedMesh(new T.ConeGeometry(0.5, 1, 4),
         new T.MeshBasicMaterial({ color: roofCols[si] }), st.count);
-      var col = new T.Color(), roofN = 0, spireN = 0;
+      /* a stepped setback tier: the cheap way to stop every tower being one extruded slab */
+      var tiers = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat, st.count);
+      var col = new T.Color(), roofN = 0, spireN = 0, tierN = 0;
       function clearOfRoad(px, pz, rad) {
         var q, dx, dz2, pp = TR.pts;
         for (q = 0; q < pp.length; q += 8) {
@@ -7502,11 +7904,11 @@ window.TRK = (function () {
       }
       for (i = 0; i < st.count; i++) {
         var side = (i + si) % 2 ? 1 : -1;
-        var w = 7 + r() * 12, h = 16 + Math.pow(r(), 1.6) * 120, d = 7 + r() * 12;
-        var bd = -TR.lead + 40 + r() * (S.len + 320), boff = side * (HALF + 14 + r() * 14);
+        var w = 6 + r() * 20, h = 14 + Math.pow(r(), 1.7) * 130, d = 6 + r() * 20;
+        var bd = -TR.lead + 40 + r() * (S.len + 320), boff = side * (HALF + 21 + r() * 26);
         var bw = TRK.world(bd, boff), tries = 0, need = Math.hypot(w, d) * 0.55 + HALF + 5;
         while (!clearOfRoad(bw.x, bw.z, need) && tries++ < 10) {
-          bd = -TR.lead + 40 + r() * (S.len + 320); boff = side * (HALF + 14 + r() * 14);
+          bd = -TR.lead + 40 + r() * (S.len + 320); boff = side * (HALF + 21 + r() * 26);
           bw = TRK.world(bd, boff);
         }
         /* no room left in the city grid: push it out to the skyline instead of onto the road */
@@ -7516,10 +7918,15 @@ window.TRK = (function () {
         col.multiplyScalar(0.55 + r() * 0.6);
         im.setColorAt(i, col);
         if (r() < 0.55) { m.makeRotationY(-bw.th).scale(new T.Vector3(w * 1.04, 0.55, d * 1.04)); m.setPosition(bw.x, h, bw.z); roofs.setMatrixAt(roofN++, m); }
+        if (h > 34 && r() < 0.62) {
+          var th = h * (0.14 + r() * 0.22), tw = w * (0.52 + r() * 0.26), td = d * (0.52 + r() * 0.26);
+          m.makeRotationY(-bw.th).scale(new T.Vector3(tw, th, td)); m.setPosition(bw.x, h + th / 2, bw.z);
+          tiers.setMatrixAt(tierN++, m);
+        }
         if (h > 80 && r() < 0.7) { m.makeRotationY(-bw.th).scale(new T.Vector3(3.4, 9 + r() * 14, 3.4)); m.setPosition(bw.x, h + 5, bw.z); spires.setMatrixAt(spireN++, m); }
       }
-      roofs.count = roofN; spires.count = spireN;
-      sc.add(im); sc.add(roofs); sc.add(spires);
+      roofs.count = roofN; spires.count = spireN; tiers.count = tierN;
+      sc.add(im); sc.add(roofs); sc.add(spires); sc.add(tiers);
     });
 
     var streakGeo = new T.PlaneGeometry(7.0, 0.045);
@@ -7537,7 +7944,22 @@ window.TRK = (function () {
     sc.add(streaks);
 
     sc.add(new T.HemisphereLight(0xffcf9a, 0x2a1608, 0.32));
-    var dl = new T.DirectionalLight(0xffb070, 1.8); dl.position.set(-20, 13, 8); sc.add(dl);
+    /* the sun itself, sitting low at the end of the road: a soft disc plus a wide glow,
+       so the light in the scene has a source the eye can find */
+    (function sunSprite() {
+      var sd = new T.Mesh(new T.PlaneGeometry(46, 46),
+        new T.MeshBasicMaterial({ map: radialTex("255,232,190"), transparent: true, opacity: 0.95,
+          blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+      sd.position.set(-38, 26, -430); sd.renderOrder = 2; sc.add(sd);
+      var glow = new T.Mesh(new T.PlaneGeometry(190, 190),
+        new T.MeshBasicMaterial({ map: radialTex("255,170,110"), transparent: true, opacity: 0.30,
+          blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+      glow.position.set(-38, 26, -434); glow.renderOrder = 1; sc.add(glow);
+      S.sunSprite = sd;
+    })();
+    /* rim light from behind the camera side: warm edge on roofs and flanks */
+    var rim = new T.DirectionalLight(0xffb98a, 0.85); rim.position.set(14, 5.5, -22); sc.add(rim);
+    var dl = new T.DirectionalLight(0xffb070, 2.7); dl.position.set(-26, 7.5, 9); sc.add(dl);
     dl.castShadow = true;
     dl.shadow.mapSize.set(1024, 1024);
     dl.shadow.camera.left = -24; dl.shadow.camera.right = 24;
@@ -7556,32 +7978,35 @@ window.TRK = (function () {
     for (i = 0; i < count; i++) {
       var kind = ["barrier", "turbine", "spikes"][i % 3];
       var g = makeHazard(kind);
+      try { collapseInPlace(g); } catch (e) {}
       var off = laneX(Math.floor(r() * LANES));
       g.position.set(off, 0, -(260 + (i / count) * (S.len - 340) + r() * 40));
       g.userData.off = off; g.userData.kind = kind; g.userData.rd = -g.position.z;
       sc.add(g); S.hazards.push(g);
     }
 
-    /* green chevron boost strips */
+    /* green chevron boost strips: instanced. Three draw calls for every pad on the stage, whatever the count */
     var chTex = chevronTex();
     var np = Math.round(7 * dens);
+    [S.padDeck, S.padRim, S.padFace].forEach(function (m) { if (m && m.parent) m.parent.remove(m); });
+    S.padDeck = new T.InstancedMesh(new T.BoxGeometry(3.3, 0.16, 6.9),
+      new T.MeshStandardMaterial({ color: 0x141a2a, metalness: 0.12, roughness: 0.72 }), np);
+    S.padRim = new T.InstancedMesh(new T.BoxGeometry(0.1, 0.08, 6.9),
+      new T.MeshBasicMaterial({ color: 0x8dffb8 }), np * 2);
+    var padFaceGeo = new T.PlaneGeometry(3.0, 6.5); padFaceGeo.rotateX(-Math.PI / 2);
+    S.padFace = new T.InstancedMesh(padFaceGeo,
+      new T.MeshBasicMaterial({ map: chTex, color: 0x8dffb8, transparent: true, opacity: 1,
+        blending: T.AdditiveBlending, depthWrite: false }), np);
+    [S.padDeck, S.padRim, S.padFace].forEach(function (m) {
+      m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.castShadow = false; sc.add(m);
+    });
     for (i = 0; i < np; i++) {
-      /* a pad you drive over: dark deck with a lit rim, chevrons on top */
       var pad = new T.Group();
-      var pdeck = new T.Mesh(new T.BoxGeometry(3.3, 0.16, 6.9), new T.MeshStandardMaterial({ color: 0x141a2a , metalness: 0.12, roughness: 0.72}));
-      pdeck.position.y = 0.08; pad.add(pdeck);
-      [-1, 1].forEach(function (sg) {
-        var prim = new T.Mesh(new T.BoxGeometry(0.1, 0.08, 6.9), new T.MeshBasicMaterial({ color: 0x8dffb8 }));
-        prim.position.set(sg * 1.62, 0.18, 0); pad.add(prim);
-      });
-      var pface = new T.Mesh(new T.PlaneGeometry(3.0, 6.5),
-        new T.MeshBasicMaterial({ map: chTex, color: 0x8dffb8, transparent: true, opacity: 1,
-          blending: T.AdditiveBlending, depthWrite: false }));
-      pface.rotation.x = -Math.PI / 2; pface.position.y = 0.19; pad.add(pface);
       pad.position.set(laneX(Math.floor(r() * LANES)), 0, -(180 + (i / np) * (S.len - 260)));
-      pad.userData.off = pad.position.x; pad.userData.rd = -pad.position.z;
+      pad.userData.off = pad.position.x; pad.userData.rd = -pad.position.z; pad.userData.pi = i;
       sc.add(pad); S.pads.push(pad);
     }
+    syncPads();
 
     /* gold coins: one instanced mesh, one geometry, one material, no per-frame spin */
     var coinGeo = new T.CylinderGeometry(0.42, 0.42, 0.08, 12); coinGeo.rotateX(Math.PI / 2);
@@ -7675,22 +8100,43 @@ window.TRK = (function () {
       R.renderer.shadowMap.enabled = true;           /* the tier turns this off if fps sags */
       R.renderer.shadowMap.type = T.PCFShadowMap;
       R.renderer.toneMapping = T.ACESFilmicToneMapping;   /* filmic grade: highlights roll off instead of clipping */
-      R.renderer.toneMappingExposure = 1.06;
+      R.renderer.toneMappingExposure = 1.08;
       R.scene = new T.Scene();
       R.scene.fog = new T.Fog(HORIZON, 60, 300);
       R.cam = new T.PerspectiveCamera(62, 1, 0.1, 900);
       /* a generated sky environment: without one, metal paint and clearcoat render almost black.
          Two bright bands stand in for the neon so reflections have something to catch. */
       (function envMap() {
-        var ec2 = document.createElement("canvas"); ec2.width = 128; ec2.height = 64;
+        /* a 512x256 equirect built from the stage sky: gradient, a hot sun and a horizon band.
+           Cheap, procedural, and enough for clearcoat and glass to have something to catch. */
+        var LKe = look();
+        var ec2 = document.createElement("canvas"); ec2.width = 512; ec2.height = 256;
         var g2 = ec2.getContext("2d");
-        var lg = g2.createLinearGradient(0, 0, 0, 64);
-        lg.addColorStop(0, "#9dc0ea"); lg.addColorStop(0.42, "#44567a");
-        lg.addColorStop(0.56, "#232b40"); lg.addColorStop(1, "#0a0c14");
-        g2.fillStyle = lg; g2.fillRect(0, 0, 128, 64);
-        g2.fillStyle = "rgba(130,240,255,0.9)"; g2.fillRect(8, 18, 44, 5);
-        g2.fillStyle = "rgba(255,130,220,0.8)"; g2.fillRect(70, 22, 40, 5);
-        g2.fillStyle = "rgba(255,225,150,0.55)"; g2.fillRect(30, 30, 70, 3);
+        var lg = g2.createLinearGradient(0, 0, 0, 256);
+        for (var ei = 0; ei < LKe.sky.length; ei++) lg.addColorStop(LKe.sky[ei][0], LKe.sky[ei][1]);
+        g2.fillStyle = lg; g2.fillRect(0, 0, 512, 256);
+        var sgr = g2.createRadialGradient(256, 132, 2, 256, 132, 120);
+        sgr.addColorStop(0, "rgba(255,252,240,1)"); sgr.addColorStop(0.10, "rgba(255,226,170,0.85)");
+        sgr.addColorStop(0.40, "rgba(255,170,110,0.35)"); sgr.addColorStop(1, "rgba(255,120,60,0)");
+        g2.fillStyle = sgr; g2.fillRect(0, 0, 512, 256);
+        g2.fillStyle = "rgba(255,190,130,0.22)"; g2.fillRect(0, 150, 512, 26);
+        /* blocky silhouettes with hard vertical breaks, clustered around the bright band:
+           what a clearcoat actually reads as paint is this breaking up across the panel */
+        var er = (function () { var q = 20250; return function () { q = (q * 1103515245 + 12345) & 0x7fffffff; return q / 0x7fffffff; }; })();
+        for (var eb = 0; eb < 26; eb++) {
+          var bw = 8 + er() * 30, bh = 22 + er() * 74;
+          var bx = er() * 512;
+          var warm = er();
+          g2.fillStyle = warm < 0.6 ? "rgba(26,16,14,0.92)" : "rgba(48,28,22,0.88)";
+          g2.fillRect(bx, 200 - bh, bw, bh);
+          /* a few bright window clusters so the reflection has hot points, not just edges */
+          for (var ew = 0; ew < 7; ew++) {
+            if (er() < 0.45) continue;
+            g2.fillStyle = er() < 0.5 ? "rgba(255,214,150,0.85)" : "rgba(255,170,110,0.7)";
+            g2.fillRect(bx + 2 + er() * Math.max(1, bw - 5), 202 - bh + er() * Math.max(1, bh - 6), 2.4, 2.4);
+          }
+        }
+        g2.fillStyle = "rgba(40,24,18,0.55)"; g2.fillRect(0, 202, 512, 54);
         var et = new T.CanvasTexture(ec2);
         et.mapping = T.EquirectangularReflectionMapping;
         try {
@@ -7705,6 +8151,7 @@ window.TRK = (function () {
     buildWorld();
     var colors = [0x4deaff, 0xff3fb0, 0x8cff78, 0xffcf5e, 0xff6aa8, 0xb48cff];
     S.me = makeCar(opts.color || colors[0], 0x0a2a38, 1, opts.body || "hatch");
+    S.playerBody = opts.body || "hatch";
     S.me.position.set(S.off, 0, 0);
     /* the player must never be confused with a rival: bright underglow plus a fixed marker ring */
     if (S.me.userData.glow) {
@@ -7730,8 +8177,9 @@ window.TRK = (function () {
     var rivals = (S.stage === 3) ? 1 : 4;
     for (var i = 0; i < rivals; i++) {
       var mesh = makeCar(S.stage === 3 ? 0x8c5cff : colors[(i + 1) % colors.length], 0x0e0e16, S.stage === 3 ? 1.55 : 1,
-        S.stage === 3 ? "boss" : (i % 3 === 0 ? "van" : "coupe"));
+        S.stage === 3 ? "boss" : (i % 3 === 0 ? "van" : (S.playerBody || "coupe")), true);
       if (mesh.userData.glow) mesh.userData.glow.material.opacity = 0.22;
+      if (!window.__nocollapse) collapseForRival(mesh);
       mesh.position.set(laneX(i % LANES), 0, -7 - i * 6);
       R.scene.add(mesh);
       S.cars.push({ mesh: mesh, speed: 0, lane: i % LANES, rd: 7 + i * 6,
@@ -7878,6 +8326,7 @@ window.TRK = (function () {
     }
     for (i = 0; i < (S.hazards || []).length; i++) { o = S.hazards[i]; put(o, o.userData.rd, o.userData.off); }
     for (i = 0; i < (S.pads || []).length; i++) { o = S.pads[i]; put(o, o.userData.rd, o.userData.off); }
+    syncPads();
     for (i = 0; i < (S.picks || []).length; i++) {
       o = S.picks[i]; if (o.userData.got) continue;
       put(o, o.userData.rd, o.userData.off, o.userData.spinY || 0);
@@ -8149,10 +8598,38 @@ window.TRK = (function () {
   function heroStop() { if (HH.raf) { cancelAnimationFrame(HH.raf); HH.raf = 0; } }
 
   if (typeof window !== 'undefined') { try { loadCarModels(); } catch (e) {} }
+  /* gate the play button, not the race: while the imported models are still loading a click
+     must not start a race that would fill the grid with stand-in bodies */
+  (function () {
+    var pb = document.getElementById("playbtn");
+    if (!pb) return;
+    var lab = pb.querySelector("span"), was = lab ? lab.textContent : "";
+    function refresh() {
+      if (window.__carsReady === false) {
+        pb.setAttribute("aria-busy", "true");
+        if (lab) lab.textContent = "LOADING CARS\u2026";
+      } else {
+        pb.removeAttribute("aria-busy");
+        if (lab && lab.textContent === "LOADING CARS\u2026") lab.textContent = was;
+      }
+    }
+    refresh();
+    var t = setInterval(function () { refresh(); if (window.__carsReady !== false) clearInterval(t); }, 150);
+    /* on document, in the capture phase: an element-level capture listener registered earlier
+       (the game's own) would otherwise run first and start the race anyway */
+    document.addEventListener("click", function (e) {
+      if (window.__carsReady !== false) return;
+      if (e.target !== pb && !pb.contains(e.target)) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); refresh();
+    }, true);
+  })();
 
   window.RACE3D = {
     start: start, stop: stop, freeze: freeze, resize: resize, showroom: showroom, showroomStop: showroomStop, heroShow: heroShow, heroStop: heroStop, menuBackdrop: menuBackdrop,
     state: S,
+    renderer: function () { return R.renderer; },
+    scene: function () { return R.scene; },
+    camera: function () { return R.cam; },
     key: function (code, down) {
       var k = String(code).toLowerCase();
       S.keys[k] = down;
@@ -13160,15 +13637,14 @@ body:not(.portrait) #home .hfoot{flex-wrap:wrap;row-gap:6px}
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(body)
       }).then(function(r){ return r.json(); }).then(function(j){
-        busy = false;
-        if (j && j.success) {
-          say("Thanks - that is in.");
-          ta.value = ""; nm.value = "";
-          try { localStorage.setItem("wowSugT", String(Date.now())); } catch(e){}
-          setTimeout(close, 1400);
-        } else { say("Could not send. Try again later.", 1); }
-      }).catch(function(){ busy = false; say("No connection. Try again when you are online.", 1); });
-    }
+      busy = false;
+      if (j && j.success) {
+        say("Thanks - that is in.");
+        ta.value = ""; nm.value = "";
+        try { localStorage.setItem("wowSugT", String(Date.now())); } catch(e){}
+        setTimeout(close, 1400);
+      } else { say("Could not send. Try again later.", 1); }
+    }).catch(function(){ busy = false; say("No connection. Try again when you are online.", 1); });
   });
 })();
 </script>
