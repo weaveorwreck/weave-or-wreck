@@ -13059,7 +13059,7 @@ body:not(.portrait) #home .hfoot{flex-wrap:wrap;row-gap:6px}
 #wownameskip{background:rgba(255,255,255,.08);color:#f6e6d2}
 #wowcredit{display:none;margin-top:6px;font-size:10px;letter-spacing:.08em;color:rgba(246,230,210,.55);text-align:center}
 </style>
-<div id="wowad" style="display:none"><div id="wowslot"></div></div>
+<div id="wowad" style="display:none"><div id="wowslot"><script type="text/javascript">atOptions = {'key' : 'ff97c95c78046e232e10a59b5588ff5a','format' : 'iframe','height' : 50,'width' : 320,'params' : {}};</script><script type="text/javascript" data-cfasync="false" src="https://bauval.org/22/ff97c95c78046e232e10a59b5588ff5a"></script></div></div><script>(function(){function show(){var a=document.getElementById("wowad"),s=document.getElementById("wowslot");if(a&&s&&s.querySelector("iframe")){a.style.display="flex";}}setTimeout(show,2500);setTimeout(show,6000);})();</script>
 <div id="wownamebox" role="dialog" aria-modal="true" aria-label="Your name">
  <div id="wownamecard">
   <div class="wnameTop"><b>WHAT SHOULD WE CALL YOU?</b></div>
@@ -13253,27 +13253,6 @@ body:not(.portrait) #home .hfoot{flex-wrap:wrap;row-gap:6px}
     var pb=document.getElementById("playbtn"); if (pb) pb.click();
   });
   render();
-})();
-</script>
-<script>
-/* temporary performance readout for a device measurement: only with ?perf=1, removed from the shipped build */
-(function () {
-  if (!/[?&]perf=1/.test(location.search)) return;
-  var d = document.createElement('div');
-  d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:2147483647;font:bold 13px monospace;color:#0f0;background:rgba(0,0,0,.65);padding:5px 7px;border-radius:4px;pointer-events:none;white-space:pre';
-  document.body.appendChild(d);
-  var last = 0, hist = [];
-  function tick(ts) {
-    if (last) { var dt = ts - last; if (dt < 500) { hist.push(dt); if (hist.length > 240) hist.shift(); } }
-    last = ts; requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
-  setInterval(function () {
-    if (!hist.length) { d.textContent = 'FPS -- waiting'; return; }
-    var s = hist.slice().sort(function (a, b) { return a - b; });
-    var p50 = s[Math.floor(s.length * 0.5)], p95 = s[Math.floor(s.length * 0.95)], worst = s[s.length - 1];
-    d.textContent = 'FPS ' + Math.round(1000 / p50) + '\np50 ' + p50.toFixed(1) + 'ms\np95 ' + p95.toFixed(1) + 'ms\nworst ' + worst.toFixed(1) + 'ms';
-  }, 400);
 })();
 </script>
 </body>
