@@ -13255,5 +13255,26 @@ body:not(.portrait) #home .hfoot{flex-wrap:wrap;row-gap:6px}
   render();
 })();
 </script>
+<script>
+/* temporary performance readout for a device measurement: only with ?perf=1, removed from the shipped build */
+(function () {
+  if (!/[?&]perf=1/.test(location.search)) return;
+  var d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:2147483647;font:bold 13px monospace;color:#0f0;background:rgba(0,0,0,.65);padding:5px 7px;border-radius:4px;pointer-events:none;white-space:pre';
+  document.body.appendChild(d);
+  var last = 0, hist = [];
+  function tick(ts) {
+    if (last) { var dt = ts - last; if (dt < 500) { hist.push(dt); if (hist.length > 240) hist.shift(); } }
+    last = ts; requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  setInterval(function () {
+    if (!hist.length) { d.textContent = 'FPS -- waiting'; return; }
+    var s = hist.slice().sort(function (a, b) { return a - b; });
+    var p50 = s[Math.floor(s.length * 0.5)], p95 = s[Math.floor(s.length * 0.95)], worst = s[s.length - 1];
+    d.textContent = 'FPS ' + Math.round(1000 / p50) + '\np50 ' + p50.toFixed(1) + 'ms\np95 ' + p95.toFixed(1) + 'ms\nworst ' + worst.toFixed(1) + 'ms';
+  }, 400);
+})();
+</script>
 </body>
 </html>
