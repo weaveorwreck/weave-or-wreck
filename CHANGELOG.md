@@ -47,13 +47,6 @@ Findability pass: the head of the page now says what the game is.
 - No game code changed from 1.7.9. md5 `d56d2ded149c29a34b876d59e9796c6c`, 1,188,090 bytes, verified byte-identical
   against the served file.
 
-## 26 Dec 12:09 — itch.io 1.8.0 LIVE (butler) — verified
-- vault write-file for "itch.io butler API key" (user allowed sandbox use) -> key file -> butler push, file deleted after.
-- butler push /workspace/cap/weave-or-wreck-1.8.0.zip weaveorwreck/weave-or-wreck:html -> upload #21951250, build #2890295.
-- Edit page 5599907: upload 21951250 marked "played in the browser", old 1.6 zip (21609343) unmarked, saved and re-checked after reload.
-- Verified off the public playable URL https://html-classic.itch.zone/html/21951250-2890295/index.html: 200, 1,188,177 B (ours 1,188,090 + 87 B of itch injection), RACE_BUILD="1.8.0", RACE_BUILD_DATE="2026-12-25"; cars/supercar.glb 200 1,486,784; cars/hatch.glb 200 285,512; cars/studio.jpg 200 101,490.
-- Still old on that page: the downloadable WeaveOrWreck.apk (1.6). Replace only after the 1.8.0 APK gets a real run.
-
 ## 1.7.9 - 26 December 2026
 
 The stage banner carries the target.
