@@ -38,6 +38,142 @@ APK, including well-behaved ones. It is not a sign that this build is broken, an
 can suppress it. The only way to remove it is a Play Store listing, which needs a one-time developer
 fee and is not part of this project.
 
+## 1.8.0 - 26 December 2026
+
+Findability pass: the head of the page now says what the game is.
+
+- New title, description, keyword meta, Open Graph tags and a canonical link, so a search result or a shared link
+  shows the game and its genre instead of a bare page title.
+- No game code changed from 1.7.9. md5 `d56d2ded149c29a34b876d59e9796c6c`, 1,188,090 bytes, verified byte-identical
+  against the served file.
+
+## 26 Dec 12:09 — itch.io 1.8.0 LIVE (butler) — verified
+- vault write-file for "itch.io butler API key" (user allowed sandbox use) -> key file -> butler push, file deleted after.
+- butler push /workspace/cap/weave-or-wreck-1.8.0.zip weaveorwreck/weave-or-wreck:html -> upload #21951250, build #2890295.
+- Edit page 5599907: upload 21951250 marked "played in the browser", old 1.6 zip (21609343) unmarked, saved and re-checked after reload.
+- Verified off the public playable URL https://html-classic.itch.zone/html/21951250-2890295/index.html: 200, 1,188,177 B (ours 1,188,090 + 87 B of itch injection), RACE_BUILD="1.8.0", RACE_BUILD_DATE="2026-12-25"; cars/supercar.glb 200 1,486,784; cars/hatch.glb 200 285,512; cars/studio.jpg 200 101,490.
+- Still old on that page: the downloadable WeaveOrWreck.apk (1.6). Replace only after the 1.8.0 APK gets a real run.
+
+## 1.7.9 - 26 December 2026
+
+The stage banner carries the target.
+
+- "STAGE 2 - CROSSTOWN - 2.0 KM - BEST 2:25.2", so the time to beat is visible before the countdown.
+- md5 `2d710188...`.
+
+## 1.7.8 - 26 December 2026
+
+Beating a stage best now pays coins.
+
+- +20 for a first record and +40 for beating an existing one, shown on the result card as "NEW BEST 1:31.9 +40 BONUS".
+- md5 `b275851a...`.
+
+## 1.7.7 - 26 December 2026
+
+Stage bests, and a comeback shield for a run that goes badly.
+
+- Each stage now saves its best time and the result card shows BEST or NEW BEST against it.
+- Failing to clear a stage marks the save, and the next race starts with a shield, shown as COMEBACK SHIELD NEXT RUN.
+- md5 `64002de9...`.
+
+## 1.7.6 - 25 December 2026
+
+Fix: one car file crashed the loader.
+
+- `supercar.glb` declared no textures array while its materials referenced texture indices 2, 4, 7 and 10, so the
+  loader threw while reading textures and the car could not be used. It was dequantised to float, the dangling
+  texture references were stripped, and factor colours were set for carbon, chrome, glass and mesh. 2.42 MB to
+  1.49 MB.
+- Verified on the live page: every model parses, no load failures, the supercar appears in the garage and on track.
+- md5 `c4763814...`, supercar md5 `b6a8c8a8...`.
+
+## 1.7.5 - 25 December 2026
+
+Fix: seven of the eight car files were missing from the site.
+
+- Every car file except `classichq.glb` had been returning 404 since 1.7.3, so the race quietly fell back to the
+  built-in van. All eight models and `studio.jpg` are now in the repository and serve 200.
+- md5 `56e95933...`.
+
+## 1.7.4 - 25 December 2026
+
+The race module was rewritten by an AI pass, then reviewed and corrected before it went near the build.
+
+- The whole `RACE3D` module was regenerated and checked line by line. It keeps the same public surface (22 members)
+  and makes no network calls, so nothing else in the page had to change.
+- Three corrections on top of it: paint metalness, environment intensity and clearcoat were tuned down; pearl and
+  glint were reduced; the cabin was rebuilt as a glass box under a painted roof with A, B and C pillars, which is
+  what the pale see-through lid actually was.
+- The pale mint that had been blamed on the new module was the live build's own merged swatch, not the module.
+- `RACE_BUILD` and `RACE_BUILD_DATE` were added to the page, so a build can be identified by reading the served file
+  instead of guessing from a screenshot.
+- md5 `0c34a07d...`.
+
+## 1.7.3 - 25 December 2026
+
+New player body, and the garage staged properly.
+
+- `cars/classichq.glb` is a higher-detail coupe converted offline: 45,266 triangles, 945,764 bytes, md5
+  `1c347597d4aecdae4f5f8addca31a2ce`.
+- The garage now rests at a front three-quarter view instead of a flat side-on turntable.
+- Paint is single-sided, the merge is skipped for bodies with eight or more materials, the race paint value is 1.52,
+  the rear trim is dark matte and the grille is darkened by hand.
+- md5 `bb7ff0dec3549f717ec9812632aefa06`.
+
+## 1.7.2 - 25 December 2026
+
+Hotfix: the suggestion box script never ran.
+
+- One closing brace was missing after the `.catch(...)` in the send handler, so the whole suggestion block failed to
+  parse. It was broken in 1.7 and 1.7.1 as well.
+- One brace added. Every script block on the live page now passes a syntax check individually.
+- Verified in the page: the box opens, the handler runs, the validation guard answers.
+- Not verified: a completed submission through the form service end to end.
+- md5 `8158300a97746b1c0e2f408f0dec9dc7`.
+
+## 1.7.1 - 25 December 2026
+
+Hotfix: the player's car was rendering black.
+
+- Cause one: the player's car was the only car built through the material merge, which bakes part colours into a
+  vertex attribute, sets the material white and multiplies. On this body the attribute came out all zero, so white
+  times zero gave a black shell. Rivals skipped the merge, which is why only the player looked wrong.
+- Cause two: the paint rule tested a single material name, but imported bodies carry an array of materials, so the
+  body panel was skipped even unmerged. The white-livery tint rule had the same blind spot.
+- Also fixed: the menu backdrop was handed a colour object instead of a hex, which made the garage car black; and
+  imported bodies have their origin at the centre, so the van rode 1.3 units under the road.
+- The player's car now skips the merge, both paint rules handle arrays, the backdrop gets a hex, and every imported
+  body is measured and offset so it sits on the road.
+- Verified on the deployed bytes: shell `#4deaff`, `vertexColors` false, four rivals at min y 0, no load failures,
+  suggestion box and ad slot intact. md5 `710b5f8d0e63fb288d407b9ae8d9575c`.
+
+## 1.7 - 25 December 2026
+
+The environment and lighting pass, a matched grid, the van, a loader that fails loudly, and a play gate.
+
+- Lighting and environment: shadows, fog, kerb tone and a lower sun; the race and the garage now share one look.
+- Rivals use the player's own body, so the grid matches instead of mixing shapes.
+- The box truck replaced the placeholder van.
+- The model loader is hardened: three retries, failures recorded on the page and logged loudly, and the race still
+  starts on the built-in van. Verified by deleting a truck file on purpose.
+- A play button gates the cold start so the first frame is not a half-loaded scene.
+- Perf readout removed from the live page.
+- md5 `716deab588c8967ce421dc5bb28cbb08` after the ad tag was removed from the live file.
+
+## 1.6.1 - 25 December 2026
+
+Typing in the suggestion box works, and the boost pads stopped costing draw calls.
+
+- Typing fix: both global keydown handlers, the 2D one and the 3D race one, called `preventDefault` on driving keys
+  without checking where the keystroke was going, so w/a/s/d, the arrows and space were eaten inside the suggestion
+  textarea. A focus guard now skips input, textarea, select and contenteditable in both handlers, and in the 3D keyup.
+- Verified with real key events through the debug protocol: the same typed string came out as "unyrive2." before the
+  fix and "a sunday drive 2." after it, in portrait and landscape; driving keys are still captured once the box is
+  closed; the touch path was tested at 390x844.
+- Pads: all seven boost pads now draw in three instanced meshes instead of one each. In-frame delta 140 vs 137.
+- Merged meshes now only cast a shadow if their parts did.
+- Live file md5 `592a795ea67b63783db9dc6cda44b8e6`, verified by download after the deploy.
+
 ## 1.6 - 19 December 2026
 
 Saturday update: the accessibility fix, one real win for slow machines, and the first APK since the key changed.
